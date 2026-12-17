@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#241046">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icone-192.png">
+<title>Le Videur</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{background:#241046}
+html,body{height:100%;background:radial-gradient(circle at 50% 30%,#3a1766,#170a30 70%);color:#fff;font-family:system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+#cadre{position:fixed;top:0;height:100vh;height:100dvh;left:50%;transform:translateX(-50%);width:min(100vw,66.7vh);width:min(100vw,66.7dvh);overflow:hidden;container-type:size;touch-action:manipulation}
+canvas{width:100%;height:100%;display:block}
+.calque{position:absolute;pointer-events:none}
+/* Zones de sécurité TikTok : rien d'important au-dessus de 10 % ni sous 74 % de la hauteur.
+   Chaque information a sa bande (positions en % de la hauteur). */
+#haut{top:5cqh;left:3cqw}
+#titre{font-weight:900;font-size:4.4cqw;letter-spacing:.3cqw;opacity:.75;text-shadow:0 0 8px #ff2d95;pointer-events:auto;user-select:none}
+#roue{position:absolute;right:3cqw;top:4cqh;width:10cqw;height:10cqw;border-radius:50%;border:0;background:#120a2e99;color:#cbd;font-size:5.5cqw;pointer-events:auto}
+#enseigne{left:0;right:0;top:10cqh;height:4.4cqh;z-index:3;text-align:center;font-weight:900;white-space:nowrap;font-size:min(8.4cqw,4.7cqh);line-height:4.4cqh;letter-spacing:.2cqw;text-shadow:0 0 5px #ff2d95,0 0 14px #ff2d95,0 0 26px #ff2d95,0 2px 2px #000}
+#enseigne span{color:#bff6ff;text-shadow:0 0 5px #1fe0ff,0 0 16px #1fe0ff,0 2px 2px #000}
+#compteurs{left:3cqw;right:3cqw;top:14.8cqh;height:5.4cqh;display:grid;grid-template-columns:repeat(4,1fr);gap:2cqw}
+#compteurs div{background:#0d0724ee;border:2px solid;border-radius:2.5cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+#compteurs b{font-size:min(7cqw,3.4cqh);font-weight:900;font-variant-numeric:tabular-nums}
+#compteurs span{font-size:min(2.8cqw,1.45cqh);font-weight:800;margin-top:.35cqh;letter-spacing:.2cqw}
+#menu{left:3cqw;right:3cqw;top:20.6cqh;height:6cqh;display:flex;gap:2cqw}
+#menu div{flex:1;background:#2a1248f2;border:2px solid #ffd23f;border-radius:2.5cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:min(4cqw,2.15cqh);font-weight:800;line-height:1.15;white-space:nowrap}
+#menu b{display:block;color:#ffd23f;font-size:min(5cqw,2.6cqh);margin-bottom:.1cqh}
+#cadeau{left:3cqw;right:3cqw;top:20.6cqh;height:6cqh;display:none;z-index:5;font-weight:900;font-size:min(4.4cqw,2.25cqh);text-align:center}
+#cadeau span{height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(90deg,#ff2d95,#7c4dff);border-radius:2.5cqw;padding:0 3cqw;line-height:1.15;overflow:hidden;animation:pop .35s cubic-bezier(.3,1.8,.5,1);box-shadow:0 0 30px #ff2d95aa}
+#vip{left:3cqw;right:3cqw;top:27cqh;height:4.2cqh;display:flex;gap:2cqw}
+#vip div{flex:1;min-width:0;display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;column-gap:1.5cqw;background:#0d0724ee;border:1px solid #ffffff40;border-radius:2.5cqw;padding:0 1.2cqw;line-height:1.1}
+#vip i{font-style:normal;font-size:min(3.8cqw,1.9cqh)}
+#vip .titre{flex:0 0 17cqw;display:flex;align-items:center;justify-content:center;text-align:center;background:#ffd23f;color:#1a0b2e;border:0;font-weight:900;font-size:min(2.8cqw,1.5cqh);line-height:1.15;white-space:pre-line}
+#vip.dons .titre{background:#6fe8ff}
+#vip b{color:#ffd23f;font-size:min(4cqw,2cqh)}
+#vip u{grid-column:1/-1;text-decoration:none;text-align:center;max-width:22cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:min(3.1cqw,1.6cqh)}
+#likes{left:3cqw;right:3cqw;top:31.6cqh;height:2.1cqh;background:#0d0724ee;border:1px solid #ff6fb5;border-radius:3cqh;overflow:hidden;display:none;font-size:min(3.2cqw,1.6cqh);font-weight:800;text-align:center;line-height:2cqh}
+#likes i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#ff2d95,#ff7a59);transition:width .4s}
+#likes span{position:relative;text-shadow:0 1px 3px #000}
+#bulle{left:3cqw;right:3cqw;top:38.8cqh;height:8.2cqh;display:flex;justify-content:center;align-items:flex-end;z-index:2}
+#bulle div{background:#fff;color:#14092b;border-radius:4cqw;padding:.7cqh 3.5cqw;font-weight:800;font-size:4.9cqw;line-height:1.18;text-align:center;max-width:100%;position:relative;box-shadow:0 6px 24px #0008;animation:pop .28s cubic-bezier(.3,1.7,.5,1)}
+#bulle div::after{content:"";position:absolute;left:58%;top:100%;border:1.8cqw solid transparent;border-bottom:0;border-top:1.2cqh solid #fff}
+#bulle small{display:block;color:#b0135f;font-size:.72em}
+#bulle .lu{font-style:italic;color:#5b4a80}
+#attente{left:3cqw;right:52cqw;top:48cqh;height:10cqh;display:flex;flex-direction:column;justify-content:flex-start;z-index:2}
+#attente div{background:#3a2a00f2;border:1px solid #ffd23f;border-radius:2.5cqw;padding:.4cqh 2cqw;font-size:min(3.3cqw,1.85cqh);font-weight:700;line-height:1.2;max-height:100%;overflow:hidden}
+#tampon{right:5cqw;top:62.8cqh;font-weight:900;font-size:min(6cqw,3.4cqh);display:none;z-index:3}
+#tampon span{display:inline-block;border:.8cqw solid;border-radius:2cqw;padding:0 2cqw;transform:rotate(-6deg);background:#0b0520f2;animation:frappe .3s cubic-bezier(.2,1.6,.4,1)}
+#carte,#consigne{left:3cqw;right:3cqw;top:65.4cqh;height:8.6cqh;background:#150b33f2;border:2px solid #7c4dff;border-radius:3cqw}
+#carte{padding:.4cqh 3cqw;display:none;overflow:hidden;animation:monte .3s}
+#carte b{display:block;color:#ffd23f;font-size:min(3.8cqw,2.15cqh);max-width:48cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#carte p{font-size:4.6cqw;font-weight:600;line-height:1.18;overflow-wrap:anywhere}
+#carte.oui{border-color:#3ddc84}#carte.non{border-color:#ff3355}#carte.preuve{border-color:#ffd23f}
+#photo{float:left;width:min(10cqw,5.6cqh);height:min(10cqw,5.6cqh);margin:.6cqh 2.5cqw 0 0;border-radius:2.5cqw;background:#7c4dff center/cover;display:flex;align-items:center;justify-content:center;font-size:6cqw;font-weight:900}
+#consigne{display:flex;align-items:center;justify-content:center;text-align:center;font-size:min(5cqw,2.8cqh);font-weight:800;color:#c9f6ff;padding:0 3cqw}
+#banniere{left:0;right:0;top:75.5cqh;text-align:center;font-weight:900;font-size:7.4cqw;line-height:1.05;display:none;z-index:2;animation:pop .35s cubic-bezier(.3,1.8,.5,1);-webkit-text-stroke:1.4cqw #12062a;paint-order:stroke fill}
+#aide{position:absolute;left:3cqw;right:3cqw;top:34cqh;height:4.4cqh;display:flex;gap:2cqw;z-index:2}
+#comment{flex:none;border:0;border-radius:3cqw;padding:0 3cqw;background:linear-gradient(90deg,#ffd23f,#ff9f1c);color:#1a0b2e;font-weight:900;font-size:min(3.7cqw,2.05cqh);white-space:nowrap;box-shadow:0 0 14px #ffb30088}
+#rappel{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;background:#0d0724cc;border:1px solid #6fe8ff66;border-radius:3cqw;color:#c9f6ff;font-weight:800;font-size:min(2.85cqw,1.7cqh);line-height:1.15;padding:0 1cqw;pointer-events:none}
+#regles{position:absolute;left:2cqw;right:2cqw;top:20.6cqh;height:32.2cqh;z-index:4;display:none;flex-direction:column;justify-content:space-between;gap:.3cqh;background:#120830fa;border:2px solid #ffd23f;border-radius:3.5cqw;padding:.6cqh 3cqw;box-shadow:0 8px 30px #000a;animation:monte .25s}
+#regles.ouvert{display:flex}
+#regles header{display:flex;justify-content:space-between;align-items:center;color:#ffd23f;font-weight:900;font-size:min(4.8cqw,2.5cqh);line-height:1}
+#fermerRegles{border:1px solid #ffffff66;background:#2a1a55;color:#fff;border-radius:2cqw;padding:.2cqh 2.5cqw;font-size:min(3cqw,1.55cqh);font-weight:800}
+#regles ol{list-style:none;counter-reset:r}
+#regles li{counter-increment:r;position:relative;padding-left:6cqw;font-size:min(3.55cqw,1.93cqh);font-weight:700;line-height:1.12;margin-top:.2cqh}
+#regles li::before{content:counter(r);position:absolute;left:0;top:0;width:4.4cqw;height:4.4cqw;border-radius:50%;background:#ff2d95;display:flex;align-items:center;justify-content:center;font-size:2.8cqw;font-weight:900}
+#paliers{display:flex;flex-direction:column;gap:.35cqh}
+#paliers div{border:1px solid #ffd23f;background:#2a1248;border-radius:2cqw;display:flex;align-items:center;gap:2cqw;padding:.25cqh 2cqw;font-size:min(3.2cqw,1.76cqh);font-weight:700;line-height:1.08}
+#paliers b{flex:none;width:33cqw;color:#ffd23f;font-size:min(3.35cqw,1.84cqh)}
+#flash{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:1}
+#flash.on{animation:eclair .7s ease-out}
+@keyframes eclair{15%{opacity:1}}
+#attente div{animation:appel 1s ease-in-out infinite alternate}
+@keyframes appel{from{box-shadow:0 0 0 #ffd23f}to{box-shadow:0 0 16px #ffd23f}}
+#cadre.regles-ouvertes #attente{top:53cqh;height:9cqh}
+#cadre.spectateur #titre{opacity:0}
+#etatP{position:absolute;left:2cqw;bottom:1cqh;width:2.4cqw;height:2.4cqw;border-radius:50%;background:#666}
+#etatP.ok{background:#3ddc84}#etatP.att{background:#ffb300}
+#accueil{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2cqh;padding:0 6cqw 9cqh;background:linear-gradient(transparent 45%,#05020fee 72%);text-align:center}
+#accueil h1{font-size:12cqw;text-shadow:0 0 18px #ff2d95}
+#accueil p{font-size:4.4cqw;color:#dde}
+button{font:inherit;cursor:pointer}
+.cmd{background:#2a1a55;color:#fff;border:1px solid #7c4dff;border-radius:12px;padding:12px;font-weight:700;font-size:15px;min-height:46px}
+.cmd.fort{background:linear-gradient(90deg,#ff2d95,#7c4dff);border:0}.cmd.danger{border-color:#ff3355;color:#ff9aa9}.cmd:disabled{opacity:.5}
+#lancer{font-size:6cqw;width:80%;min-height:8cqh}
+#panneau{position:absolute;inset:auto 0 0 0;max-height:86%;overflow-y:auto;background:#0f0826f7;border-top:2px solid #7c4dff;border-radius:18px 18px 0 0;padding:14px;display:none;z-index:7}
+#panneau.ouvert{display:block}
+.grille{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+details{border:1px solid #ffffff22;border-radius:12px;padding:10px;margin-bottom:8px}
+summary{font-weight:800;min-height:28px}
+details p{font-size:13px;color:#bbd;margin:8px 0;line-height:1.45}
+label{display:block;font-size:13px;color:#bbd;margin:8px 0 4px}
+input[type=text],input[type=password]{width:100%;font-size:16px;padding:11px;border-radius:10px;border:1px solid #7c4dff;background:#1b1140;color:#fff}
+.coche{display:flex;gap:10px;align-items:center;font-size:15px;color:#fff;min-height:40px}.coche input{width:22px;height:22px}
+.etat{font-size:13px;margin:8px 0;color:#9ff}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+@keyframes monte{from{opacity:0}}
+@keyframes frappe{from{transform:scale(3) rotate(-9deg);opacity:0}}
+</style>
+</head>
+<body>
+<div id="cadre">
+  <canvas id="scene"></canvas>
+  <div id="flash"></div>
+  <div class="calque" id="haut"><div id="titre">LE VIDEUR</div></div>
+  <button id="roue" aria-label="Commandes">⚙</button>
+  <div class="calque" id="enseigne">LE PARADIS <span>CLUB</span></div>
+  <div class="calque" id="compteurs">
+    <div style="border-color:#3ddc84"><b id="nOui" style="color:#5cf0a0">0</b><span>ENTRÉS</span></div>
+    <div style="border-color:#ff4d66"><b id="nNon" style="color:#ff7a8c">0</b><span>RECALÉS</span></div>
+    <div style="border-color:#ffb300"><b id="nBenne" style="color:#ffc533">0</b><span>À LA BENNE</span></div>
+    <div style="border-color:#7c4dff"><b id="nFile" style="color:#c2a8ff">0</b><span>EN FILE</span></div>
+  </div>
+  <div class="calque" id="menu"><div><b>🌹 1+</b>Passe VIP</div><div><b>🎁 10+</b>Tapis rouge</div><div><b>🦁 100+</b>Tous entrent !</div></div>
+  <div class="calque" id="cadeau"></div>
+  <div class="calque" id="vip"></div>
+  <div class="calque" id="likes"><i></i><span></span></div>
+  <div id="aide"><button id="comment" aria-expanded="false">❓ COMMENT JOUER ?</button><div id="rappel">ÉCRIS DANS LE CHAT<br>POUR TENTER D’ENTRER !</div></div>
+  <section id="regles" aria-label="Règles du jeu">
+    <header><span>COMMENT JOUER ?</span><button id="fermerRegles">✕ Fermer</button></header>
+    <ol>
+      <li>Écris un message dans le chat pour tenter d’entrer.</li>
+      <li>Marco analyse ton message et décide : accepté, refusé ou demande de preuve.</li>
+      <li>Si Marco demande une preuve, réponds à sa question pour essayer de le convaincre.</li>
+      <li>Les cadeaux permettent de déclencher des avantages spéciaux.</li>
+    </ol>
+    <div id="paliers">
+      <div><b>🌹 1 à 9 pièces</b>Passe VIP : tu es prioritaire</div>
+      <div><b>🎁 10 à 99 pièces</b>Tapis rouge : entrée immédiate</div>
+      <div><b>🦁 100 et plus</b>Toute la file entre, c’est la fête !</div>
+    </div>
+  </section>
+  <div class="calque" id="bulle"></div>
+  <div class="calque" id="attente"></div>
+  <div class="calque" id="consigne">🚪 Marco attend le prochain…</div>
+  <div class="calque" id="carte"><div id="photo"></div><b></b><p></p></div>
+  <div class="calque" id="tampon"></div>
+  <div class="calque" id="banniere"></div>
+  <div class="calque" id="etatP"></div>
+  <div id="accueil">
+    <h1>LE VIDEUR</h1>
+    <p>Écris un message dans le chat.<br>Marco décide si tu entres…</p>
+    <button class="cmd fort" id="lancer" disabled>Chargement…</button>
+  </div>
+  <div id="panneau">
+    <div class="grille">
+      <button class="cmd" data-a="pause" id="bPause">⏸ Pause</button>
+      <button class="cmd" data-a="passer">⏭ Passer</button>
+      <button class="cmd" data-a="plein">⛶ Plein écran</button>
+      <button class="cmd" data-a="vider">🧹 Vider la file</button>
+      <button class="cmd fort" data-a="spectateur">Mode spectateur</button>
+      <button class="cmd" data-a="fermer">✕ Fermer</button>
+    </div>
+    <details open><summary>🧪 Mode test</summary>
+      <label>Écris comme un spectateur</label>
+      <input type="text" id="saisie" maxlength="120" placeholder="Je suis venu danser">
+      <div class="grille" style="margin-top:8px">
+        <button class="cmd fort" data-a="envoyer">Envoyer</button>
+        <button class="cmd" data-a="foule">8 spectateurs</button>
+        <button class="cmd" data-a="auto" id="bAuto">Spectateurs en continu</button>
+        <button class="cmd" data-a="don1">🌹 Petit cadeau</button>
+        <button class="cmd" data-a="don2">🎁 Cadeau moyen</button>
+        <button class="cmd" data-a="don3">🦁 Gros cadeau</button>
+        <button class="cmd fort" data-a="gags">🎭 Voir les gags</button>
+        <button class="cmd" data-a="likes">❤️ 300 likes</button>
+      </div>
+    </details>
+    <details><summary>📡 Connexion TikTok</summary>
+      <label>Pseudo TikTok (sans @)</label><input type="text" id="pseudo" autocapitalize="off" autocomplete="off">
+      <label>Clé API Euler Stream</label><input type="password" id="cle" autocomplete="off">
+      <div class="grille" style="margin-top:8px">
+        <button class="cmd fort" data-a="connecter">Se connecter</button>
+        <button class="cmd" data-a="deconnecter">Déconnecter</button>
+        <button class="cmd" data-a="rapport">Rapport cadeaux</button>
+        <button class="cmd danger" data-a="oublier">Effacer les clés</button>
+      </div>
+      <div class="etat" id="etat">Non connecté</div>
+    </details>
+    <details><summary>🧠 Intelligence du videur</summary>
+      <p>Avec une clé gratuite Groq (console.groq.com, commence par <b>gsk_</b>), Marco comprend vraiment les phrases. Sans clé, il utilise un mode simplifié. Le texte des messages est envoyé à Groq, sans les pseudos.</p>
+      <label>Clé Groq</label><input type="password" id="cleIA" autocomplete="off">
+      <div class="grille" style="margin-top:8px">
+        <button class="cmd fort" data-a="testerIA">Enregistrer et tester</button>
+        <button class="cmd" data-a="oublierIA">Retirer</button>
+      </div>
+      <div class="etat" id="etatIA">Mode simplifié (sans clé)</div>
+    </details>
+    <details><summary>🔊 Spectacle, sons et statistiques</summary>
+      <label class="coche"><input type="checkbox" id="cLire"> Marco répète le message</label>
+      <label class="coche"><input type="checkbox" id="cZoom"> Gros plans sur Marco</label>
+      <label class="coche"><input type="checkbox" id="cMenu"> Menu des cadeaux à l’écran</label>
+      <label class="coche"><input type="checkbox" id="cRegles"> Montrer les règles toutes les 3 minutes</label>
+      <label class="coche"><input type="checkbox" id="cVoix"> Voix du videur</label>
+      <label class="coche"><input type="checkbox" id="cSons"> Bruitages</label>
+      <label class="coche"><input type="checkbox" id="cMusique"> Musique de la boîte</label>
+      <p id="stats"></p>
+      <button class="cmd danger" data-a="raz">Remettre les compteurs à zéro</button>
+    </details>
+  </div>
+</div>
+<script>
+setTimeout(function () {
+  var b = document.getElementById('lancer');
+  if (b && b.textContent === 'Chargement…') b.textContent = 'Chargement bloqué : vérifie les fichiers sur GitHub';
+}, 25000);
+</script>
+<script type="module" src="jeu.js?v=4"></script>
+</body>
+</html>
