@@ -6,7 +6,7 @@
 //
 // POUR AJOUTER UN MÈME : copier une ligne de la liste MEMES, changer « id », « nom » et « motif »,
 // puis mettre le fichier à côté de index.html (nom en minuscules) :
-//   meme-<id>.mov / .mp4 / .webm        vidéo : seul son SON est joué, en priorité
+//   meme-<id>.mov / .MOV / .mp4 / .MP4  (ou .webm) vidéo : seul son SON est joué, en priorité
 //   meme-<id>.mp3 / .m4a / .ogg / .wav  son
 // Aucun bruitage de remplacement : sans fichier, le mème reste muet et le panneau le signale.
 
@@ -38,7 +38,7 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut }
     }
     return null;
   }
-  const EXTENSIONS = ['mov', 'MOV', 'mp4', 'webm', 'mp3', 'm4a', 'ogg', 'wav']; // vidéos d'abord
+  const EXTENSIONS = ['mov', 'MOV', 'mp4', 'MP4', 'webm', 'mp3', 'm4a', 'ogg', 'wav']; // vidéos d'abord
 
   // Le son est extrait et décodé dès l'ouverture de la page : la vidéo n'est jamais affichée.
   async function charger(m) {
