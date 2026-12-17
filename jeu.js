@@ -10,7 +10,7 @@ const hasard = a => a[Math.floor(Math.random() * a.length)];
 const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 
 const MAX_FILE = 40, VISIBLES = 6, DELAI_PREUVE = 40000, REPOS = 15000;
-const cfg = Object.assign({ voix: true, sons: true, musique: false, lire: true, zoom: true, menu: true, regles: false, memes: true, memesRepos: 60, memesVolume: 1, rappels: 6 }, lire('videur_cfg', {}));
+const cfg = Object.assign({ voix: true, voixChoisie: '', voixHauteur: .6, voixVitesse: 1.08, sons: true, musique: false, lire: true, zoom: true, menu: true, regles: false, memes: true, memesRepos: 60, memesVolume: 1, rappels: 6 }, lire('videur_cfg', {}));
 let stats = Object.assign({ oui: 0, non: 0, benne: 0, messages: 0, cadeaux: 0, pieces: 0, ignores: 0, habitues: {}, donateurs: {} }, lire('videur_stats', {}));
 const bruts = [];
 
@@ -59,15 +59,68 @@ function musique() {
     }
   }, 100);
 }
-let voixFr = null;
-const choisirVoix = () => { voixFr = speechSynthesis.getVoices().find(v => v.lang.startsWith('fr')) || null; };
-if (window.speechSynthesis) { choisirVoix(); speechSynthesis.onvoiceschanged = choisirVoix; }
-function dire(texte, vite = 1, enchaine = false) {
+/* ---------- Voix de Marco (synthèse vocale de la tablette) ---------- */
+const bornerVoix = (v, min, max, defaut) => { if (v === null || v === undefined || v === '') return defaut; v = Number(v); return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : defaut; };
+cfg.voixChoisie = typeof cfg.voixChoisie === 'string' ? cfg.voixChoisie : '';
+cfg.voixHauteur = bornerVoix(cfg.voixHauteur, .3, 1.2, .6);
+cfg.voixVitesse = bornerVoix(cfg.voixVitesse, .8, 1.4, 1.08);
+let voixFr = null, voixDisponibles = [];
+const idVoix = v => v.voiceURI || (v.name + '|' + v.lang);
+function voixFrancaises(liste) {
+  const vues = new Map();
+  for (const v of liste || []) {
+    if (!v || !String(v.lang || '').toLowerCase().startsWith('fr')) continue;
+    const id = idVoix(v);
+    if (!vues.has(id)) vues.set(id, v);
+  }
+  return [...vues.values()];
+}
+const formatReglageVoix = v => v.toFixed(2).replace('.', ',');
+function majReglagesVoix() {
+  const hauteur = $('hauteurVoix'), vitesse = $('vitesseVoix');
+  if (hauteur) hauteur.value = cfg.voixHauteur;
+  if (vitesse) vitesse.value = cfg.voixVitesse;
+  if ($('valHauteurVoix')) $('valHauteurVoix').textContent = formatReglageVoix(cfg.voixHauteur);
+  if ($('valVitesseVoix')) $('valVitesseVoix').textContent = formatReglageVoix(cfg.voixVitesse);
+}
+function majListeVoix() {
+  const liste = $('choixVoix'), etat = $('etatVoix'), test = $('testVoix');
+  majReglagesVoix();
+  if (!liste || !etat) return;
+  const disponible = !!window.speechSynthesis;
+  liste.replaceChildren(el('option', '', 'Automatique (première voix française)'));
+  liste.firstChild.value = '';
+  for (const v of voixDisponibles) {
+    const o = el('option', '', v.name + ' (' + v.lang + ')');
+    o.value = idVoix(v); liste.append(o);
+  }
+  // Si la voix enregistrée n'est pas (encore) là, l'affichage retombe sur
+  // « Automatique » sans effacer le choix : voiceschanged pourra le restaurer.
+  liste.value = voixDisponibles.some(v => idVoix(v) === cfg.voixChoisie) ? cfg.voixChoisie : '';
+  liste.disabled = !disponible || !voixDisponibles.length;
+  if (test) test.disabled = !disponible;
+  for (const id of ['hauteurVoix', 'vitesseVoix']) if ($(id)) $(id).disabled = !disponible;
+  etat.textContent = !disponible
+    ? 'Synthèse vocale non disponible sur cet appareil : Marco restera silencieux, le jeu continue.'
+    : !voixDisponibles.length
+      ? 'Aucune voix française trouvée sur la tablette pour le moment. Marco utilisera la voix par défaut de l’appareil si elle existe.'
+      : voixDisponibles.length + ' voix française' + (voixDisponibles.length > 1 ? 's' : '') + ' trouvée' + (voixDisponibles.length > 1 ? 's' : '') + ' sur la tablette. Essaie-les avec le bouton Tester la voix.';
+}
+function choisirVoix() {
+  if (!window.speechSynthesis) { voixFr = null; voixDisponibles = []; majListeVoix(); return; }
+  try { voixDisponibles = voixFrancaises(speechSynthesis.getVoices()); }
+  catch { voixDisponibles = []; }
+  voixFr = voixDisponibles.find(v => idVoix(v) === cfg.voixChoisie) || voixDisponibles[0] || null;
+  majListeVoix();
+}
+if (window.speechSynthesis) { choisirVoix(); speechSynthesis.onvoiceschanged = choisirVoix; } else majListeVoix();
+function dire(texte, vite = 1, enchaine = false, force = false) {
   scene.parler(Math.min(4, texte.length * .06));
-  if (!cfg.voix || !window.speechSynthesis || memes.enCours) return;
+  if (!window.speechSynthesis || (!force && (!cfg.voix || memes.enCours))) return;
   if (!enchaine) speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(texte.replace(/[\p{Extended_Pictographic}«»]/gu, ''));
-  u.lang = 'fr-FR'; if (voixFr) u.voice = voixFr; u.pitch = .6; u.rate = Math.min(1.6, 1.08 * vite);
+  u.lang = voixFr?.lang || 'fr-FR'; if (voixFr) u.voice = voixFr;
+  u.pitch = cfg.voixHauteur; u.rate = Math.min(1.6, cfg.voixVitesse * vite);
   speechSynthesis.speak(u);
 }
 
@@ -603,6 +656,19 @@ for (const [id, k] of [['cVoix', 'voix'], ['cSons', 'sons'], ['cMusique', 'musiq
 }
 const majMenu = () => $('menu').style.display = cfg.menu ? '' : 'none';
 majMenu();
+
+/* ---------- Réglages de la voix de Marco ---------- */
+$('choixVoix').onchange = () => { cfg.voixChoisie = $('choixVoix').value; ecrire('videur_cfg', cfg); choisirVoix(); };
+$('hauteurVoix').oninput = () => { cfg.voixHauteur = bornerVoix($('hauteurVoix').value, .3, 1.2, .6); majReglagesVoix(); };
+$('hauteurVoix').onchange = () => ecrire('videur_cfg', cfg);
+$('vitesseVoix').oninput = () => { cfg.voixVitesse = bornerVoix($('vitesseVoix').value, .8, 1.4, 1.08); majReglagesVoix(); };
+$('vitesseVoix').onchange = () => ecrire('videur_cfg', cfg);
+$('testVoix').onclick = () => {
+  if (!window.speechSynthesis) return majListeVoix();
+  if (memes.enCours) { $('etatVoix').textContent = 'Un mème est en cours : attends sa fin, puis reteste la voix.'; return; }
+  dire('Bienvenue au Paradis Club. Moi c’est Marco. Ici, c’est moi qui décide qui rentre.', 1, false, true);
+};
+choisirVoix();
 $('pseudo').value = lire('tlm_pseudo', '');
 if (lire('tlm_cle', '')) $('cle').placeholder = '•••••• enregistrée';
 if (cleIA()) $('cleIA').placeholder = '•••••• enregistrée';

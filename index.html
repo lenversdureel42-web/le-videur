@@ -122,6 +122,8 @@ summary{font-weight:800;min-height:28px}
 details p{font-size:13px;color:#bbd;margin:8px 0;line-height:1.45}
 label{display:block;font-size:13px;color:#bbd;margin:8px 0 4px}
 select,input[type=text],input[type=password]{width:100%;font-size:16px;padding:11px;border-radius:10px;border:1px solid #7c4dff;background:#1b1140;color:#fff}
+input[type=range]{width:100%;min-height:36px;accent-color:#ff2d95}
+#testVoix{width:100%;margin:6px 0 10px}
 .coche{display:flex;gap:10px;align-items:center;font-size:15px;color:#fff;min-height:40px}.coche input{width:22px;height:22px}
 .etat{font-size:13px;margin:8px 0;color:#9ff}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
@@ -240,6 +242,14 @@ select,input[type=text],input[type=password]{width:100%;font-size:16px;padding:1
       <label>Rappels de Marco (likes et abonnement), chaque phrase revient</label>
       <select id="rappels"><option value="0">Jamais</option><option value="4">toutes les 4 minutes</option><option value="6">toutes les 6 minutes</option><option value="10">toutes les 10 minutes</option></select>
       <label class="coche"><input type="checkbox" id="cVoix"> Voix du videur</label>
+      <label for="choixVoix">Voix de Marco (voix françaises de la tablette)</label>
+      <select id="choixVoix"><option value="">Automatique (première voix française)</option></select>
+      <div class="etat" id="etatVoix">Recherche des voix françaises…</div>
+      <label for="hauteurVoix">Hauteur de la voix : <span id="valHauteurVoix">0,60</span></label>
+      <input type="range" id="hauteurVoix" min="0.3" max="1.2" step="0.05" value="0.6">
+      <label for="vitesseVoix">Vitesse de base : <span id="valVitesseVoix">1,08</span></label>
+      <input type="range" id="vitesseVoix" min="0.8" max="1.4" step="0.02" value="1.08">
+      <button class="cmd" id="testVoix" type="button">▶ Tester la voix</button>
       <label class="coche"><input type="checkbox" id="cSons"> Bruitages</label>
       <label class="coche"><input type="checkbox" id="cMusique"> Musique de la boîte</label>
       <p id="stats"></p>
@@ -253,6 +263,6 @@ setTimeout(function () {
   if (b && b.textContent === 'Chargement…') b.textContent = 'Chargement bloqué : vérifie les fichiers sur GitHub';
 }, 25000);
 </script>
-<script type="module" src="jeu.js?v=7"></script>
+<script type="module" src="jeu.js?v=8"></script>
 </body>
 </html>
