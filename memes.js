@@ -25,7 +25,7 @@ const REPOS_SPECTATEUR = 90000;
 export const normaliser = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 export const trouverMeme = message => { const t = normaliser(message); return MEMES.find(m => m.motif.test(t)) || null; };
 
-export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut }) {
+export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut = () => {}, peutJouer = () => true, auFin = () => {}, attenteMax = 6000, reessai = 250 }) {
   const fichiers = {};               // id -> { nom du fichier, son décodé ou lecteur de secours }
   const dernier = new Map();         // id du mème -> heure du dernier passage
   const spectateurs = new Map();     // pseudo -> heure de son dernier mème
@@ -67,23 +67,36 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut }
     finir(DUREE_MAX);
     if (f.tampon) {
       const a = contexte(), gain = moi.sortie = a.createGain();
-      gain.gain.value = sonActif() ? volume() : 0; gain.connect(a.destination);
+      gain.gain.value = sonActif() ? Math.min(1.6, volume()) : 0; // plafond anti-saturation gain.connect(a.destination);
       const s = moi.source = a.createBufferSource(); s.buffer = f.tampon; s.connect(gain); s.start();
       finir(Math.min(DUREE_MAX, f.tampon.duration * 1000 + 200));
     } else {
       const l = moi.lecteur = f.lecteur;
-      l.muted = !sonActif(); l.currentTime = 0;
+      l.muted = !sonActif(); l.volume = Math.min(1, Math.max(0, volume())); l.currentTime = 0; // volume aussi en mode secours
       l.onended = () => finir(200);
       try { await l.play(); } catch { finir(0); }
     }
   }
 
+  // Un mème en attente ne démarre que si l'arbitre audio l'autorise (Marco ne
+  // parle pas) et après la respiration entre mèmes ; passé sa limite, il est
+  // abandonné proprement au lieu de surgir trop tard.
+  function programmerAttente() {
+    if (!attente) return;
+    setTimeout(() => {
+      if (!attente || courant) { if (attente) programmerAttente(); return; }
+      if (!actif() || Date.now() > attente.limite) { attente = null; return; }
+      if (Date.now() >= libreA && peutJouer()) { const { m } = attente; attente = null; jouer(m); }
+      else programmerAttente();
+    }, reessai);
+  }
   function arreter(enchainer) {
     clearTimeout(minuteur);
     if (courant) { courant.lecteur?.pause(); try { courant.source?.stop(); } catch {} courant.sortie?.disconnect(); libreA = Date.now() + PAUSE_ENTRE; }
     courant = null;
+    auFin(); // l'arbitre peut prononcer la phrase qui attendait
     if (!enchainer) { attente = null; return; }
-    if (attente) setTimeout(() => { if (!courant && attente) { const [m] = attente; attente = null; jouer(m); } }, PAUSE_ENTRE);
+    programmerAttente();
   }
 
   // Appelé pour chaque commentaire. Renvoie ce qui s'est passé (utile pour les tests).
@@ -94,17 +107,18 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut }
     const t = Date.now(), k = String(pseudo).toLowerCase();
     if (t - (dernier.get(m.id) || 0) < repos()) return 'repos';
     if (t - (spectateurs.get(k) || 0) < REPOS_SPECTATEUR) return 'repos';
-    if (courant?.m === m || attente?.[0] === m) return 'repos';
-    if ((courant || t < libreA) && attente) return 'occupe';
+    if (courant?.m === m || attente?.m === m) return 'repos';
+    if (attente) return 'occupe';
     spectateurs.set(k, t); if (spectateurs.size > 2000) spectateurs.clear();
-    if (courant) { attente = [m]; return 'attente'; }
-    if (t < libreA) { attente = [m]; setTimeout(() => { if (!courant && attente) { const [n] = attente; attente = null; jouer(n); } }, libreA - t); return 'attente'; }
+    if (courant) { attente = { m, limite: t + DUREE_MAX + PAUSE_ENTRE + attenteMax }; programmerAttente(); return 'attente'; }
+    if (!peutJouer()) { attente = { m, limite: t + attenteMax }; programmerAttente(); return 'attente'; } // Marco parle : le mème attend
+    if (t < libreA) { attente = { m, limite: libreA + attenteMax }; programmerAttente(); return 'attente'; }
     jouer(m); return 'joue';
   }
 
   return {
     lire, precharger,
-    tester(id) { const m = MEMES.find(x => x.id === id); if (!m || !jouable(m)) return false; arreter(false); jouer(m); return true; },
+    tester(id) { const m = MEMES.find(x => x.id === id); if (!m || !jouable(m)) return false; arreter(false); if (peutJouer()) jouer(m); else { attente = { m, limite: Date.now() + attenteMax }; programmerAttente(); } return true; },
     arreter: () => arreter(false),
     raz() { arreter(false); dernier.clear(); spectateurs.clear(); libreA = 0; },
     get enCours() { return courant?.m.id || null; },

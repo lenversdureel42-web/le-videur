@@ -1,7 +1,7 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
 import { creerScene } from './scene.js?v=4';
 import { chargerCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite } from './cerveau.js?v=5';
-import { MEMES, creerMemes } from './memes.js?v=6';
+import { MEMES, creerMemes } from './memes.js?v=7';
 
 const $ = id => document.getElementById(id);
 const lire = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
@@ -10,8 +10,12 @@ const hasard = a => a[Math.floor(Math.random() * a.length)];
 const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 
 const MAX_FILE = 40, VISIBLES = 6, DELAI_PREUVE = 40000, REPOS = 15000;
+const EXPIRATION_FILE = 180000;   // un visiteur normal attend au plus 3 minutes
+const SEUIL_ANTI_FAMINE = 3;      // après 3 prioritaires d'affilée, un normal passe
+const MAX_ANNONCES = 6, EXPIRATION_ANNONCE = 30000; // annonces cadeaux plafonnées
+const PEREMPTION_EULER = 120000;  // événement Euler de plus de 2 minutes : périmé
 const cfg = Object.assign({ voix: true, voixChoisie: '', voixHauteur: .6, voixVitesse: 1.08, sons: true, musique: false, lire: true, zoom: true, menu: true, regles: false, memes: true, memesRepos: 60, memesVolume: 1, rappels: 6 }, lire('videur_cfg', {}));
-let stats = Object.assign({ oui: 0, non: 0, benne: 0, messages: 0, cadeaux: 0, pieces: 0, ignores: 0, habitues: {}, donateurs: {} }, lire('videur_stats', {}));
+let stats = Object.assign({ oui: 0, non: 0, benne: 0, messages: 0, cadeaux: 0, pieces: 0, ignores: 0, expires: 0, annoncesPerdues: 0, habitues: {}, donateurs: {} }, lire('videur_stats', {}));
 const bruts = [];
 
 const file = [];            // visiteurs en attente
@@ -20,6 +24,117 @@ const vip = new Map();      // cle -> priorité offerte par un petit cadeau
 const vus = new Map();      // cle -> dernier passage
 let courant = null, pause = false, lance = false, generation = 0;
 const scene = creerScene($('scene'), 'LE PARADIS');
+
+
+/* ---------- Logique P1 (arbitre audio, file, annonces, diagnostic) ---------- */
+// P1-LOGIQUE-DEBUT
+const PRIO = { securite: 0, verdict: 1, cadeau: 2, rappel: 3 };
+const dureeEstimee = (texte, vitesse) => Math.min(25000, Math.max(2500, texte.length / (10 * Math.max(.5, vitesse || 1)) * 1000 + 2500));
+// File de parole prioritaire : les verdicts ne se perdent pas pendant un mème,
+// les rappels sont abandonnés si l'audio est occupé, un minuteur de secours
+// libère l'arbitre si la fin de phrase n'arrive jamais.
+function creerArbitreAudio({ prononcer, annulerPrononciation, memeEnCours, programmer = setTimeout, annulerMinuteur = clearTimeout }) {
+  let enCours = null, file = [], seq = 0, secours = 0, repriseMinuteur = 0;
+  function terminer(item) {
+    if (enCours !== item) return;
+    annulerMinuteur(secours); enCours = null; pomper();
+  }
+  function pomper() {
+    if (enCours || !file.length) return;
+    if (memeEnCours()) { // la phrase attend la fin du mème, elle n'est pas perdue
+      annulerMinuteur(repriseMinuteur);
+      repriseMinuteur = programmer(pomper, 250);
+      return;
+    }
+    const item = enCours = file.shift();
+    secours = programmer(() => { // fin de phrase jamais reçue : on libère
+      if (enCours !== item) return;
+      enCours = null; try { annulerPrononciation(); } catch {} pomper();
+    }, dureeEstimee(item.texte, item.vitesseEffective));
+    try { prononcer(item, () => terminer(item)); } catch { terminer(item); }
+  }
+  function vider() {
+    file = []; annulerMinuteur(repriseMinuteur); annulerMinuteur(secours);
+    if (enCours) { enCours = null; try { annulerPrononciation(); } catch {} }
+  }
+  function dire(item) {
+    item = { vite: 1, priorite: PRIO.verdict, enchaine: false, force: false, ...item, seq: seq++ };
+    if (item.force) vider(); // bouton test du panneau : parole immédiate
+    else if (item.priorite >= PRIO.rappel && (enCours || file.length || memeEnCours())) return false;
+    if (!item.enchaine && item.priorite <= PRIO.verdict) file = file.filter(p => p.priorite === PRIO.securite);
+    if (file.length >= 8) { // plafond : on abandonne la phrase la moins prioritaire
+      let idx = -1;
+      file.forEach((p, i) => { if (p.priorite > item.priorite && (idx < 0 || p.priorite >= file[idx].priorite)) idx = i; });
+      if (idx < 0) return false;
+      file.splice(idx, 1);
+    }
+    file.push(item);
+    file.sort((a, b) => a.priorite - b.priorite || a.seq - b.seq);
+    pomper();
+    return true;
+  }
+  return {
+    dire, vider, reprise: pomper,
+    get occupe() { return !!enCours || file.length > 0; },
+    get enAttente() { return file.length; },
+    peutMeme: () => !enCours && !file.some(p => p.priorite <= PRIO.cadeau),
+  };
+}
+const estPrioritaireFile = v => !!(v.vip || v.reponse || v.prioritaire);
+// Prochain visiteur : la tête de file, sauf anti-famine (après N prioritaires
+// d'affilée, le plus ancien visiteur normal passe).
+function choisirProchain(file, consecutifs, seuil = SEUIL_ANTI_FAMINE) {
+  if (!file.length) return null;
+  if (estPrioritaireFile(file[0]) && consecutifs >= seuil) {
+    let idx = -1;
+    file.forEach((v, i) => { if (!estPrioritaireFile(v) && (idx < 0 || (v.arrivee || 0) < (file[idx].arrivee || 0))) idx = i; });
+    if (idx >= 0) return { index: idx, consecutifs: 0 };
+  }
+  return { index: 0, consecutifs: estPrioritaireFile(file[0]) ? consecutifs + 1 : 0 };
+}
+// Expiration discrète des visiteurs normaux trop anciens ; exempte() protège
+// prioritaires, preuves et cas de sécurité.
+function expirationsFile(file, maintenant, delai, exempte) {
+  const retires = [], restants = [];
+  for (const v of file) (maintenant - (v.arrivee || maintenant) > delai && !exempte(v) ? retires : restants).push(v);
+  return { retires, restants };
+}
+const valeurAnnonce = c => (c.pieces || 0) * (c.n || 1);
+const trierAnnonces = liste => [...liste].sort((a, b) => b.niveau - a.niveau || valeurAnnonce(b) - valeurAnnonce(a) || a.t - b.t);
+// Plafond d'annonces : on garde les plus importantes, les petites en trop sont abandonnées.
+function plafonnerAnnonces(liste, max = MAX_ANNONCES) {
+  if (liste.length <= max) return { gardees: liste, abandonnees: 0 };
+  const gardees = trierAnnonces(liste).slice(0, max);
+  return { gardees, abandonnees: liste.length - gardees.length };
+}
+// Prochaine annonce à jouer : gros cadeaux d'abord ; un petit cadeau annoncé
+// trop tard est abandonné (son effet VIP, lui, a déjà été appliqué). Les
+// niveaux 2 et 3 ne sont jamais abandonnés : leur effet se joue ici.
+function prochaineAnnonce(liste, maintenant, delaiPetit = EXPIRATION_ANNONCE) {
+  let abandonnees = 0;
+  for (let i = liste.length - 1; i >= 0; i--) {
+    if (liste[i].niveau === 1 && maintenant - liste[i].t > delaiPetit) { liste.splice(i, 1); abandonnees++; }
+  }
+  if (!liste.length) return { annonce: null, abandonnees };
+  const triees = trierAnnonces(liste);
+  liste.length = 0; liste.push(...triees.slice(1));
+  return { annonce: triees[0], abandonnees };
+}
+// Événement manifestement périmé (horodatage ancien et fiable). Sans
+// horodatage, ou horodatage dans le futur donc douteux : on ne rejette pas.
+const estPerime = (ts, maintenant, delai = PEREMPTION_EULER) =>
+  !!ts && ts <= maintenant + 60000 && maintenant - ts > delai;
+function noterTypeInconnu(liste, type, max = 12) {
+  const connu = liste.find(x => x.type === type);
+  if (connu) { connu.n++; return true; }
+  if (liste.length >= max) return false;
+  liste.push({ type, n: 1 }); return true;
+}
+function noterLikeBrut(liste, valeur, retenu, t, max = 8) {
+  liste.push({ valeur, retenu, t });
+  if (liste.length > max) liste.splice(0, liste.length - max);
+}
+// P1-LOGIQUE-FIN
 
 /* ---------- Sons (synthétisés) ---------- */
 let audio = null, bruitBlanc = null;
@@ -114,14 +229,21 @@ function choisirVoix() {
   majListeVoix();
 }
 if (window.speechSynthesis) { choisirVoix(); speechSynthesis.onvoiceschanged = choisirVoix; } else majListeVoix();
-function dire(texte, vite = 1, enchaine = false, force = false) {
-  scene.parler(Math.min(4, texte.length * .06));
-  if (!window.speechSynthesis || (!force && (!cfg.voix || memes.enCours))) return;
-  if (!enchaine) speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(texte.replace(/[\p{Extended_Pictographic}«»]/gu, ''));
-  u.lang = voixFr?.lang || 'fr-FR'; if (voixFr) u.voice = voixFr;
-  u.pitch = cfg.voixHauteur; u.rate = Math.min(1.6, cfg.voixVitesse * vite);
-  speechSynthesis.speak(u);
+const arbitre = creerArbitreAudio({
+  memeEnCours: () => !!memes.enCours,
+  annulerPrononciation: () => window.speechSynthesis?.cancel(),
+  prononcer(item, finir) {
+    scene.parler(Math.min(4, item.texte.length * .06));
+    const u = new SpeechSynthesisUtterance(item.texte.replace(/[\p{Extended_Pictographic}«»]/gu, ''));
+    u.lang = voixFr?.lang || 'fr-FR'; if (voixFr) u.voice = voixFr;
+    u.pitch = cfg.voixHauteur; u.rate = item.vitesseEffective;
+    u.onend = finir; u.onerror = finir;
+    speechSynthesis.speak(u);
+  },
+});
+function dire(texte, vite = 1, enchaine = false, force = false, priorite = PRIO.verdict) {
+  if (!window.speechSynthesis || (!force && !cfg.voix)) return false;
+  return arbitre.dire({ texte, vite, enchaine, force, priorite, vitesseEffective: Math.min(1.6, cfg.voixVitesse * vite) });
 }
 
 /* ---------- Mèmes du chat (indépendants : ils ne mettent rien en attente) ---------- */
@@ -129,7 +251,8 @@ const memes = creerMemes({
   zone: $('meme'), contexte: ctx,
   actif: () => cfg.memes && !pause, sonActif: () => cfg.sons, volume: () => cfg.memesVolume,
   repos: () => cfg.memesRepos * 1000,
-  auDebut: () => window.speechSynthesis?.cancel(), // la voix de Marco ne parle pas par-dessus
+  peutJouer: () => arbitre.peutMeme(), // un mème ne coupe plus une phrase de Marco : il attend
+  auFin: () => arbitre.reprise(),      // phrase en attente prononcée dès la fin du mème
 });
 
 /* ---------- Affichage ---------- */
@@ -141,12 +264,12 @@ const passages = new Map(); // qui est déjà venu pendant ce LIVE
 const pauseMs = ms => new Promise(r => setTimeout(r, ms));
 // Sous-titres qui apparaissent mot par mot pendant que Marco parle
 let jetonTexte = 0;
-async function parler(texte, qui, classe, vite = 1, enchaine = false) {
+async function parler(texte, qui, classe, vite = 1, enchaine = false, priorite = PRIO.verdict) {
   clearTimeout(minuteurBulle);
   const jeton = ++jetonTexte, d = el('div'); if (qui) d.append(el('small', '', '@' + qui));
   const s = el('span', classe || '', texte); d.append(s); $('bulle').replaceChildren(d);
   ajuster(d, $('bulle'), 4.9); s.textContent = '';
-  dire(texte, vite, enchaine);
+  dire(texte, vite, enchaine, false, priorite);
   const mots = texte.split(' ');
   for (let i = 0; i < mots.length; i++) {
     if (jeton !== jetonTexte) return;
@@ -190,7 +313,7 @@ function compteurs() {
     const [n, s] = top[i] || ['à prendre', ''], d = el('div');
     d.append(el('i', '', ['🥇', '🥈', '🥉'][i]), el('b', '', String(s)), el('u', '', n)); return d;
   }));
-  $('stats').textContent = `Messages : ${stats.messages} · Entrés : ${stats.oui} · Recalés : ${stats.non} · Cadeaux : ${stats.cadeaux} (${stats.pieces} pièces) · Non traités (trop de monde) : ${stats.ignores} · Images/s : ${Math.round(scene.fps)} · ${etatIA.dernier || 'IA non utilisée'} (${etatIA.appels} appels)`;
+  $('stats').textContent = `Messages : ${stats.messages} · Entrés : ${stats.oui} · Recalés : ${stats.non} · Cadeaux : ${stats.cadeaux} (${stats.pieces} pièces) · Non traités (trop de monde) : ${stats.ignores} · Expirés (attente trop longue) : ${stats.expires || 0} · Annonces cadeaux abandonnées : ${stats.annoncesPerdues || 0} · Images/s : ${Math.round(scene.fps)} · ${etatIA.dernier || 'IA non utilisée'} (${etatIA.appels} appels)`;
   ecrire('videur_stats', stats);
 }
 const court = (n, max = 15) => n.length > max ? n.slice(0, max - 1) + '…' : n;
@@ -230,14 +353,14 @@ function ajouterMessage(nom, message, photo) {
   const attendu = enPreuve.get(k);
   if (attendu) { // c'est la réponse à la question du videur : prioritaire
     enPreuve.delete(k); clearTimeout(attendu.expire);
-    const v = { ...attendu, message, avant: attendu.message, verdict: null, demande: false, reponse: true, masque: grossier(message) };
+    const v = { ...attendu, message, avant: attendu.message, verdict: null, demande: false, reponse: true, prioritaire: true, arrivee: Date.now(), masque: grossier(message) };
     file.unshift(v); v.rang = -1; ranger(); return;
   }
   if (courant?.k === k) return;
   const deja = file.find(v => v.k === k);
   if (deja) { if (deja.reponse) return; if (deja.message !== message) Object.assign(deja, { message, verdict: null, demande: false, masque: grossier(message) }); return; }
   if (!vip.has(k) && Date.now() - (vus.get(k) || 0) < REPOS) return;
-  const v = { nom: nom.slice(0, 30), k, message, vip: vip.has(k), masque: grossier(message), photo };
+  const v = { nom: nom.slice(0, 30), k, message, vip: vip.has(k), prioritaire: vip.has(k), arrivee: Date.now(), masque: grossier(message), photo };
   if (v.vip) { vip.delete(k); file.unshift(v); }
   else {
     if (file.length >= MAX_FILE) { stats.ignores++; return; }
@@ -307,12 +430,13 @@ function programmerRappels() { // premier « like » vite, « abonnement » à m
 }
 function rappeler() {
   const p = cfg.rappels * 60000, t = Date.now();
-  if (!p || rappelEnCours || cadeauOccupe || memes.enCours || file.length > 6 || t - dernierRappel < Math.min(120000, p / 2)) return false;
+  if (!p || rappelEnCours || file.length > 6 || t - dernierRappel < Math.min(120000, p / 2)) return false;
   const [quoi, quand] = Object.entries(echeances).sort((a, b) => a[1] - b[1])[0];
   if (t < quand) return false;
+  if (cadeauOccupe || memes.enCours || arbitre.occupe) { echeances[quoi] = t + 60000; return false; } // audio occupé : rappel abandonné, on réessaiera dans une minute
   rappelEnCours = true; echeances[quoi] = t + p; dernierRappel = t;
   if (!courant) scene.emote('salut', 'content', 2.5);
-  parler(RAPPELS[quoi]).then(() => pauseMs(1200)).finally(() => {
+  parler(RAPPELS[quoi], null, '', 1, false, PRIO.rappel).then(() => pauseMs(1200)).finally(() => {
     rappelEnCours = false; dernierRappel = Date.now();
     minuteurBulle = setTimeout(() => $('bulle').replaceChildren(), 1500);
   });
@@ -340,11 +464,25 @@ function abonner(nom, paye, essai = false) {
 }
 
 /* ---------- Déroulement ---------- */
+let prioritairesConsecutifs = 0;
+const exempteExpiration = v => v._exempte ||= estPrioritaireFile(v) || v.masque || !!v.verdict?.securite || casSecurite(v.message, v.verdict) || casSecurite(v.avant, null);
+function purgerFile() {
+  if (!file.length) return;
+  const { retires, restants } = expirationsFile(file, Date.now(), EXPIRATION_FILE, exempteExpiration);
+  if (!retires.length) return;
+  for (const v of retires) if (v.perso) { scene.retirer(v.perso); v.perso = null; }
+  file.length = 0; file.push(...restants);
+  stats.expires = (stats.expires || 0) + retires.length; // discret : compteur panneau, aucune annonce
+  compteurs(); ranger();
+}
 async function servir() {
   if (courant || pause || !lance) return;
+  purgerFile();
   if (rappelEnCours || rappeler()) return;
   if (!file.length) return;
-  const g = generation, v = courant = file.shift();
+  const choix = choisirProchain(file, prioritairesConsecutifs);
+  prioritairesConsecutifs = choix.consecutifs;
+  const g = generation, v = courant = file.splice(choix.index, 1)[0];
   const vite = file.length > 8 ? 1.8 : file.length > 3 ? 1.3 : 1, foule = file.length > 6;
   const perdu = () => g !== generation;
   if (!v.perso) v.perso = scene.arrivant(v.nom);
@@ -375,7 +513,7 @@ async function servir() {
   if (d.gag && d.gag !== 'aucun' && !v.reponse && !(foule && Math.random() < .6)) { $('carte').style.visibility = 'hidden'; await scene.gag(v.perso, d.gag); $('carte').style.visibility = ''; }
   if (perdu()) return;
   if (cfg.zoom && !foule) scene.zoom(true);
-  await parler(replique + (d.d === 'preuve' ? ' ' + d.question : ''), v.nom, '', vite);
+  await parler(replique + (d.d === 'preuve' ? ' ' + d.question : ''), v.nom, '', vite, false, d.securite || d.delicat ? PRIO.securite : PRIO.verdict);
   if (perdu()) return;
   scene.zoom(false); carte(v, d.d);
   if (d.d === 'preuve') {
@@ -411,10 +549,10 @@ setInterval(() => {
   if (Date.now() - calme < 9000) return;
   calme = Date.now();
   scene.tic(hasard(['montre', 'muscles', 'baille', 'danse', 'lunettes']));
-  if (Math.random() < .7) { const t = hasard(['Alors, personne veut entrer ?', 'Allez, invente-moi une bonne excuse.', 'Je m’ennuie… écrivez quelque chose !', 'Le premier qui me fait rire passe.', 'J’ai tout entendu dans ma vie. Surprends-moi.', 'Pas de timidité, le trottoir est froid.']); bulle(t, null, 4000); dire(t); }
+  if (Math.random() < .7) { const t = hasard(['Alors, personne veut entrer ?', 'Allez, invente-moi une bonne excuse.', 'Je m’ennuie… écrivez quelque chose !', 'Le premier qui me fait rire passe.', 'J’ai tout entendu dans ma vie. Surprends-moi.', 'Pas de timidité, le trottoir est froid.']); bulle(t, null, 4000); dire(t, 1, false, false, PRIO.rappel); }
 }, 1000);
 function abandonner(viderFile) {
-  generation++;
+  generation++; arbitre.vider();
   if (courant?.perso) scene.retirer(courant.perso);
   courant = null; carte(null); tampon(''); banniere(''); jetonTexte++; scene.zoom(false); $('bulle').replaceChildren();
   scene.emote('crois', 'neutre', .1);
@@ -422,6 +560,7 @@ function abandonner(viderFile) {
   ranger();
 }
 setInterval(() => { preparer(); servir(); }, 200);
+setInterval(() => { purgerFile(); if ($('panneau').classList.contains('ouvert')) majDiagnostic(); }, 5000);
 
 /* ---------- Cadeaux ---------- */
 const series = new Map();
@@ -440,19 +579,27 @@ function cadeau(e) {
   if (e.pieces > 0 && (stats.donateurs[e.nom] !== undefined || Object.keys(stats.donateurs).length < 500)) stats.donateurs[e.nom] = (stats.donateurs[e.nom] || 0) + e.pieces * n;
   const niveau = e.pieces >= 100 ? 3 : e.pieces >= 10 ? 2 : 1;
   const deja = fileCadeaux.find(c => c.cle === e.cle && c.cadeau === e.cadeau);
-  if (deja) deja.n += n; else fileCadeaux.push({ ...e, n, niveau });
+  if (deja) deja.n += n;
+  else {
+    fileCadeaux.push({ ...e, n, niveau, t: Date.now() });
+    const { gardees, abandonnees } = plafonnerAnnonces(fileCadeaux);
+    if (abandonnees) { fileCadeaux = gardees; stats.annoncesPerdues = (stats.annoncesPerdues || 0) + abandonnees; }
+  }
   if (niveau > 1) { const q = enPreuve.get(e.cle); if (q && !q.masque && !casSecurite(q.message, q.verdict)) { clearTimeout(q.expire); enPreuve.delete(e.cle); majAttente(); } }
   if (niveau === 1) {
     const v = file.find(x => x.k === e.cle);
-    if (v) { v.vip = true; file.splice(file.indexOf(v), 1); file.unshift(v); v.rang = -1; ranger(); }
+    if (v) { v.vip = true; v.prioritaire = true; file.splice(file.indexOf(v), 1); file.unshift(v); v.rang = -1; ranger(); }
     else { vip.set(e.cle, true); }
   }
   compteurs(); annoncer();
 }
 function annoncer() {
   if (cadeauOccupe || !fileCadeaux.length || pause) return;
+  const { annonce: c, abandonnees } = prochaineAnnonce(fileCadeaux, Date.now());
+  if (abandonnees) { stats.annoncesPerdues = (stats.annoncesPerdues || 0) + abandonnees; compteurs(); }
+  if (!c) return;
   cadeauOccupe = true;
-  const c = fileCadeaux.shift(), quoi = (c.cadeau || 'un cadeau') + (c.n > 1 ? ' ×' + c.n : '');
+  const quoi = (c.cadeau || 'un cadeau') + (c.n > 1 ? ' ×' + c.n : '');
   const s = el('span', '', `🎁 @${court(c.nom)} offre ${court(quoi, 20)}`); $('cadeau').replaceChildren(s); $('cadeau').style.display = 'block';
   jouer('cadeau');
   scene.effetCadeau(c.niveau); eclair(['#ff4d9d', '#ffd23f', '#ffffff'][c.niveau - 1]);
@@ -477,14 +624,14 @@ function annoncer() {
     } else {
       phrase = hasard([`${c.nom}, tapis rouge ! Tu passes en VIP !`, `Oh ! ${c.nom} régale. Entrée VIP immédiate !`]);
       scene.feteGenerale(3); scene.emote('salut', 'content', 2.5);
-      if (courant?.k !== c.cle && !file.some(v => v.k === c.cle)) { const v = { nom: c.nom, k: c.cle, message: c.cadeau || '🎁', vip: true, verdict: { d: 'oui', replique: 'Place au VIP ! Entre, c’est chez toi.' } }; file.unshift(v); ranger(); }
-      else { const v = file.find(x => x.k === c.cle) || courant; v.vip = true; v.verdict = { d: 'oui', replique: 'Pour un VIP comme toi ? La porte est ouverte.' }; if (v !== courant) { file.splice(file.indexOf(v), 1); file.unshift(v); v.rang = -1; ranger(); } }
+      if (courant?.k !== c.cle && !file.some(v => v.k === c.cle)) { const v = { nom: c.nom, k: c.cle, message: c.cadeau || '🎁', vip: true, prioritaire: true, arrivee: Date.now(), verdict: { d: 'oui', replique: 'Place au VIP ! Entre, c’est chez toi.' } }; file.unshift(v); ranger(); }
+      else { const v = file.find(x => x.k === c.cle) || courant; v.vip = true; v.prioritaire = true; v.verdict = { d: 'oui', replique: 'Pour un VIP comme toi ? La porte est ouverte.' }; if (v !== courant) { file.splice(file.indexOf(v), 1); file.unshift(v); v.rang = -1; ranger(); } }
     }
   } else {
     phrase = hasard([`Merci ${c.nom} ! Ton prochain passage est en VIP.`, `Une petite attention ? ${c.nom}, je te retiens. VIP !`]);
     if (!courant) scene.emote('salut', 'content', 2);
   }
-  bulle(phrase, null, 3500); dire(phrase);
+  bulle(phrase, null, 3500); dire(phrase, 1, false, false, PRIO.cadeau);
   setTimeout(() => { $('cadeau').style.display = 'none'; cadeauOccupe = false; annoncer(); }, fileCadeaux.length > 2 ? 1700 : 3200);
 }
 
@@ -504,8 +651,27 @@ function aimer(n) {
   }
 }
 
+
+/* ---------- Diagnostic Euler Stream (panneau uniquement, aucune donnée perso) ---------- */
+const diag = { chat: 0, cadeaux: 0, cadeauxSansPieces: 0, likes: 0, abonnes: 0, sociaux: 0, inconnus: 0, perimes: 0, invalides: 0, doublons: 0,
+  dernier: 0, typesInconnus: [], likesBruts: [] };
+let diagMinuteur = 0;
+function majDiagnostic() {
+  const z = $('diagEuler'); if (!z) return;
+  const age = diag.dernier ? Math.round((Date.now() - diag.dernier) / 1000) : null;
+  const quand = diag.dernier ? new Date(diag.dernier).toLocaleTimeString('fr-FR') + (age > 5 ? ` (il y a ${age} s)` : '') : 'aucun pour le moment';
+  const inconnus = diag.typesInconnus.map(x => `${x.type} ×${x.n}`).join(', ') || 'aucun';
+  const likes = diag.likesBruts.map(x => `${x.valeur}→${x.retenu}`).join(' · ') || 'aucun';
+  z.textContent = `Diagnostic Euler (depuis l’ouverture de la page)\nChat : ${diag.chat} · Cadeaux : ${diag.cadeaux} · Likes : ${diag.likes} · Abonnés : ${diag.abonnes} · Sociaux : ${diag.sociaux}\nCadeaux sans valeur : ${diag.cadeauxSansPieces} · Inconnus : ${diag.inconnus} · Périmés rejetés : ${diag.perimes} · Illisibles : ${diag.invalides} · Doublons : ${diag.doublons}\nDernier événement : ${quand}\nTypes inconnus : ${inconnus}\nLikes bruts reçus (valeur→retenue) : ${likes}`;
+}
+function noterDiag() { // affichage au plus une fois par seconde, même sous flood
+  if (diagMinuteur) return;
+  diagMinuteur = setTimeout(() => { diagMinuteur = 0; majDiagnostic(); }, 1000);
+}
+
 /* ---------- Connexion Euler Stream (reprise de « Trouve le mot ») ---------- */
 const nombre = v => v === undefined || v === null || v === '' || isNaN(Number(v)) ? null : Number(v);
+const horodatage = d => { let ts = nombre(d.common?.createTime ?? d.createTime); if (ts && ts < 1e11) ts *= 1000; return ts || null; };
 function extraire(paquet) {
   if (!paquet || typeof paquet !== 'object') return [];
   const liste = Array.isArray(paquet.messages) ? paquet.messages : [paquet], out = [];
@@ -513,17 +679,17 @@ function extraire(paquet) {
     if (!m) continue;
     const type = String(m.type || m.event || ''), d = m.data || {}, u = d.user || {};
     const chat = type === 'WebcastChatMessage' || type === 'chat', don = type === 'WebcastGiftMessage' || type === 'gift';
-    if (type === 'WebcastLikeMessage' || type === 'like') { const n = nombre(d.likeCount ?? d.count ?? d.like_count) || 1; out.push({ genre: 'like', n: Math.min(n, 1000), id: String(d.common?.msgId || d.msgId || '') || null }); continue; }
+    if (type === 'WebcastLikeMessage' || type === 'like') { const brut = nombre(d.likeCount ?? d.count ?? d.like_count); const n = brut || 1; out.push({ genre: 'like', n: Math.min(n, 1000), brut, ts: horodatage(d), id: String(d.common?.msgId || d.msgId || '') || null }); continue; }
     // abonnement : message « social » de type suivi (un partage n'en est pas un), ou abonnement payant
     const social = type === 'WebcastSocialMessage' || type === 'social';
     const affichage = String(d.common?.displayText?.displayType ?? d.common?.displayText?.key ?? d.displayType ?? '');
     const paye = type === 'WebcastSubNotifyMessage' || type === 'subscribe';
     const suivi = type === 'follow' || (social && !/share/i.test(affichage) && (/follow/i.test(affichage) || Number(d.action) === 1));
-    if (social) out.push({ genre: 'social', brut: m });
-    if (!chat && !don && !suivi && !paye) continue;
+    if (social) out.push({ genre: 'social', brut: m, ts: horodatage(d) });
+    if (!chat && !don && !suivi && !paye && !social) { out.push({ genre: 'inconnu', typeBrut: (type || '(sans type)').slice(0, 60), ts: horodatage(d) }); continue; }
     const nom = u.uniqueId || u.displayId || u.unique_id || u.display_id || d.uniqueId || u.nickname;
-    if (typeof nom !== 'string') continue;
-    let ts = nombre(d.common?.createTime ?? d.createTime); if (ts && ts < 1e11) ts *= 1000;
+    if (typeof nom !== 'string') { out.push({ genre: 'inconnu', typeBrut: (type + ' (sans pseudo)').slice(0, 60), ts: horodatage(d) }); continue; }
+    const ts = horodatage(d);
     const id = d.common?.msgId || d.msgId || m.msgId;
     const base = { nom, cle: nom.toLowerCase(), ts: ts || null, id: id && id !== '0' ? String(id) : null };
     if (suivi || paye) { out.push({ ...base, genre: 'abo', paye, brut: m }); continue; }
@@ -543,16 +709,20 @@ function extraire(paquet) {
 }
 const ids = new Set();
 function recevoir(data) {
-  if (typeof data !== 'string') return etat('Message au format inattendu.', 'att');
-  let evts; try { evts = extraire(JSON.parse(data)); } catch { return; }
+  if (typeof data !== 'string') { diag.invalides++; noterDiag(); return etat('Message au format inattendu.', 'att'); }
+  let evts; try { evts = extraire(JSON.parse(data)); } catch { diag.invalides++; noterDiag(); return; }
   for (const e of evts) {
-    if (e.id && e.genre !== 'social') { if (ids.has(e.id)) continue; ids.add(e.id); if (ids.size > 3000) ids.delete(ids.values().next().value); }
-    if (e.genre === 'social') { bilanAbos.sociaux++; bilanAbos.bruts.push(e.brut); if (bilanAbos.bruts.length > 25) bilanAbos.bruts.shift(); majAbonnes(); }
-    else if (e.genre === 'abo') abonner(e.nom, e.paye);
-    else if (e.genre === 'like') aimer(e.n);
-    else if (e.genre === 'cadeau') { bruts.push(e.brut); if (bruts.length > 25) bruts.shift(); cadeau(e); }
-    else ajouterMessage(e.nom, e.texte, e.photo);
+    diag.dernier = Date.now();
+    if (e.id && e.genre !== 'social') { if (ids.has(e.id)) { diag.doublons++; continue; } ids.add(e.id); if (ids.size > 3000) ids.delete(ids.values().next().value); }
+    if (estPerime(e.ts, Date.now())) { diag.perimes++; continue; } // trop ancien : compté, pas rejoué
+    if (e.genre === 'inconnu') { diag.inconnus++; noterTypeInconnu(diag.typesInconnus, e.typeBrut); }
+    else if (e.genre === 'social') { diag.sociaux++; bilanAbos.sociaux++; bilanAbos.bruts.push(e.brut); if (bilanAbos.bruts.length > 25) bilanAbos.bruts.shift(); majAbonnes(); }
+    else if (e.genre === 'abo') { diag.abonnes++; abonner(e.nom, e.paye); }
+    else if (e.genre === 'like') { diag.likes++; noterLikeBrut(diag.likesBruts, e.brut === null ? '(absent)' : e.brut, e.n, Date.now()); aimer(e.n); }
+    else if (e.genre === 'cadeau') { diag.cadeaux++; if (!e.pieces) diag.cadeauxSansPieces++; bruts.push(e.brut); if (bruts.length > 25) bruts.shift(); cadeau(e); }
+    else { diag.chat++; ajouterMessage(e.nom, e.texte, e.photo); }
   }
+  noterDiag();
 }
 let ws = null, essais = 0, minuterie = 0, voulu = false;
 function etat(t, c) { $('etat').textContent = t; $('etatP').className = 'calque ' + (c || ''); }
@@ -598,7 +768,7 @@ function pleinEcran() {
   try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch {}
 }
 const actions = {
-  pause() { pause = !pause; $('bPause').textContent = pause ? '⏵ Reprendre' : '⏸ Pause'; if (pause) { speechSynthesis?.cancel(); memes.arreter(); } else annoncer(); },
+  pause() { pause = !pause; $('bPause').textContent = pause ? '⏵ Reprendre' : '⏸ Pause'; if (pause) { arbitre.vider(); memes.arreter(); } else annoncer(); },
   passer() { abandonner(false); },
   plein() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); },
   vider() { abandonner(true); },
@@ -641,18 +811,18 @@ const actions = {
   },
   stopMeme() { memes.arreter(); },
   gags() { ['Je viens chanter', 'J’ai oublié mon pantalon', 'Je viens avec mon poney', 'Je te donne un billet', 'Votre costume est magnifique', 'Je suis le président', 'C’est mon anniversaire', 'J’ai un couteau'].forEach(t => ajouterMessage(testeur(), t)); $('panneau').classList.remove('ouvert'); },
-  raz() { likes = 0; $('likes').style.display = 'none'; passages.clear(); memes.raz(); abonnes = []; ecrire('videur_abonnes', []); bilanAbos.recus = 0; majAbonnes(); stats = { benne: 0, oui: 0, non: 0, messages: 0, cadeaux: 0, pieces: 0, ignores: 0, habitues: {}, donateurs: {} }; classementDons = false; compteurs(); },
+  raz() { likes = 0; $('likes').style.display = 'none'; passages.clear(); memes.raz(); abonnes = []; ecrire('videur_abonnes', []); bilanAbos.recus = 0; majAbonnes(); stats = { benne: 0, oui: 0, non: 0, messages: 0, cadeaux: 0, pieces: 0, ignores: 0, expires: 0, annoncesPerdues: 0, habitues: {}, donateurs: {} }; classementDons = false; compteurs(); },
 };
 $('panneau').addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) actions[a](); });
 $('saisie').addEventListener('keydown', e => { if (e.key === 'Enter') actions.envoyer(); });
-$('roue').onclick = () => { compteurs(); $('panneau').classList.toggle('ouvert'); };
+$('roue').onclick = () => { compteurs(); majDiagnostic(); $('panneau').classList.toggle('ouvert'); };
 let appui = 0;
 $('titre').addEventListener('pointerdown', () => appui = setTimeout(() => { $('cadre').classList.remove('spectateur'); $('roue').style.display = ''; $('panneau').classList.add('ouvert'); }, 900));
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('titre').addEventListener(ev, () => clearTimeout(appui));
 $('titre').addEventListener('contextmenu', e => e.preventDefault());
 for (const [id, k] of [['cVoix', 'voix'], ['cSons', 'sons'], ['cMusique', 'musique'], ['cLire', 'lire'], ['cZoom', 'zoom'], ['cMenu', 'menu'], ['cRegles', 'regles']]) {
   $(id).checked = cfg[k];
-  $(id).onchange = () => { cfg[k] = $(id).checked; ecrire('videur_cfg', cfg); if (k === 'musique') musique(); if (k === 'menu') majMenu(); if (k === 'voix' && !cfg.voix) speechSynthesis?.cancel(); };
+  $(id).onchange = () => { cfg[k] = $(id).checked; ecrire('videur_cfg', cfg); if (k === 'musique') musique(); if (k === 'menu') majMenu(); if (k === 'voix' && !cfg.voix) arbitre.vider(); };
 }
 const majMenu = () => $('menu').style.display = cfg.menu ? '' : 'none';
 majMenu();
@@ -712,4 +882,4 @@ $('lancer').onclick = () => {
 };
 chargerCerveau().then(() => { $('lancer').disabled = false; $('lancer').textContent = 'Ouvrir la boîte'; })
   .catch(() => { $('lancer').textContent = 'Fichier mots.json introuvable'; });
-window.videur = { abonnes: () => abonnes, rappeler: q => { echeances[q] = 0; dernierRappel = 0; }, phraseRefus, memes, ajouterMessage, cadeau, recevoir, etat: () => ({ file: file.length, preuves: enPreuve.size, occupe: !!courant, stats }), scene };
+window.videur = { abonnes: () => abonnes, rappeler: q => { echeances[q] = 0; dernierRappel = 0; }, phraseRefus, memes, ajouterMessage, cadeau, recevoir, etat: () => ({ file: file.length, preuves: enPreuve.size, occupe: !!courant, stats }), diag: () => diag, arbitre, scene };
