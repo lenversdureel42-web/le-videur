@@ -1,6 +1,7 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
 import { creerScene } from './scene.js?v=4';
 import { chargerCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA } from './cerveau.js?v=4';
+import { MEMES, creerMemes } from './memes.js?v=5';
 
 const $ = id => document.getElementById(id);
 const lire = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
@@ -9,7 +10,7 @@ const hasard = a => a[Math.floor(Math.random() * a.length)];
 const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 
 const MAX_FILE = 40, VISIBLES = 6, DELAI_PREUVE = 40000, REPOS = 15000;
-const cfg = Object.assign({ voix: true, sons: true, musique: false, lire: true, zoom: true, menu: true, regles: false }, lire('videur_cfg', {}));
+const cfg = Object.assign({ voix: true, sons: true, musique: false, lire: true, zoom: true, menu: true, regles: false, memes: true, memesRepos: 60 }, lire('videur_cfg', {}));
 let stats = Object.assign({ oui: 0, non: 0, benne: 0, messages: 0, cadeaux: 0, pieces: 0, ignores: 0, habitues: {}, donateurs: {} }, lire('videur_stats', {}));
 const bruts = [];
 
@@ -63,12 +64,20 @@ const choisirVoix = () => { voixFr = speechSynthesis.getVoices().find(v => v.lan
 if (window.speechSynthesis) { choisirVoix(); speechSynthesis.onvoiceschanged = choisirVoix; }
 function dire(texte, vite = 1) {
   scene.parler(Math.min(4, texte.length * .06));
-  if (!cfg.voix || !window.speechSynthesis) return;
+  if (!cfg.voix || !window.speechSynthesis || memes.enCours) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(texte.replace(/[\p{Extended_Pictographic}«»]/gu, ''));
   u.lang = 'fr-FR'; if (voixFr) u.voice = voixFr; u.pitch = .6; u.rate = Math.min(1.6, 1.08 * vite);
   speechSynthesis.speak(u);
 }
+
+/* ---------- Mèmes du chat (indépendants : ils ne mettent rien en attente) ---------- */
+const memes = creerMemes({
+  zone: $('meme'), contexte: ctx,
+  actif: () => cfg.memes && !pause, sonActif: () => cfg.sons,
+  repos: () => cfg.memesRepos * 1000,
+  auDebut: () => window.speechSynthesis?.cancel(), // la voix de Marco ne parle pas par-dessus
+});
 
 /* ---------- Affichage ---------- */
 // Réduit la police jusqu'à ce que le texte tienne dans sa zone
@@ -163,6 +172,7 @@ function ajouterMessage(nom, message, photo) {
   message = String(message).replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!nom || !message || !lance) return;
   stats.messages++;
+  if (!grossier(message)) memes.lire(nom, message);
   const k = nom.toLowerCase();
   const attendu = enPreuve.get(k);
   if (attendu) { // c'est la réponse à la question du videur : prioritaire
@@ -448,7 +458,7 @@ function pleinEcran() {
   try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch {}
 }
 const actions = {
-  pause() { pause = !pause; $('bPause').textContent = pause ? '⏵ Reprendre' : '⏸ Pause'; if (pause) speechSynthesis?.cancel(); else annoncer(); },
+  pause() { pause = !pause; $('bPause').textContent = pause ? '⏵ Reprendre' : '⏸ Pause'; if (pause) { speechSynthesis?.cancel(); memes.arreter(); } else annoncer(); },
   passer() { abandonner(false); },
   plein() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); },
   vider() { abandonner(true); },
@@ -484,8 +494,9 @@ const actions = {
   },
   oublierIA() { try { localStorage.removeItem('videur_cle_ia'); } catch {} $('cleIA').placeholder = ''; majEtatIA(); },
   likes() { aimer(300); },
+  stopMeme() { memes.arreter(); },
   gags() { ['Je viens chanter', 'J’ai oublié mon pantalon', 'Je viens avec mon poney', 'Je te donne un billet', 'Votre costume est magnifique', 'Je suis le président', 'C’est mon anniversaire', 'J’ai un couteau'].forEach(t => ajouterMessage(testeur(), t)); $('panneau').classList.remove('ouvert'); },
-  raz() { likes = 0; $('likes').style.display = 'none'; passages.clear(); stats = { benne: 0, oui: 0, non: 0, messages: 0, cadeaux: 0, pieces: 0, ignores: 0, habitues: {}, donateurs: {} }; classementDons = false; compteurs(); },
+  raz() { likes = 0; $('likes').style.display = 'none'; passages.clear(); memes.raz(); stats = { benne: 0, oui: 0, non: 0, messages: 0, cadeaux: 0, pieces: 0, ignores: 0, habitues: {}, donateurs: {} }; classementDons = false; compteurs(); },
 };
 $('panneau').addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) actions[a](); });
 $('saisie').addEventListener('keydown', e => { if (e.key === 'Enter') actions.envoyer(); });
@@ -504,6 +515,18 @@ $('pseudo').value = lire('tlm_pseudo', '');
 if (lire('tlm_cle', '')) $('cle').placeholder = '•••••• enregistrée';
 if (cleIA()) $('cleIA').placeholder = '•••••• enregistrée';
 majEtatIA(); compteurs();
+
+/* ---------- Réglages des mèmes ---------- */
+for (const m of MEMES) {
+  const b = el('button', 'cmd', '▶ ' + m.nom); b.dataset.meme = m.id;
+  b.onclick = () => { if (!lance) return; $('panneau').classList.remove('ouvert'); memes.tester(m.id); };
+  $('testMemes').append(b);
+}
+$('cMemes').checked = cfg.memes;
+$('cMemes').onchange = () => { cfg.memes = $('cMemes').checked; ecrire('videur_cfg', cfg); if (!cfg.memes) memes.arreter(); };
+$('reposMemes').value = cfg.memesRepos;
+$('reposMemes').onchange = () => { cfg.memesRepos = Number($('reposMemes').value); ecrire('videur_cfg', cfg); };
+memes.precharger().then(() => $('fichiersMemes').textContent = memes.bilan().join('\n'));
 
 /* ---------- Panneau des règles (affichage seul, le jeu continue) ---------- */
 let fermetureRegles = 0;
@@ -524,4 +547,4 @@ $('lancer').onclick = () => {
 };
 chargerCerveau().then(() => { $('lancer').disabled = false; $('lancer').textContent = 'Ouvrir la boîte'; })
   .catch(() => { $('lancer').textContent = 'Fichier mots.json introuvable'; });
-window.videur = { ajouterMessage, cadeau, recevoir, etat: () => ({ file: file.length, preuves: enPreuve.size, occupe: !!courant, stats }), scene };
+window.videur = { memes, ajouterMessage, cadeau, recevoir, etat: () => ({ file: file.length, preuves: enPreuve.size, occupe: !!courant, stats }), scene };
