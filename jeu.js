@@ -1,6 +1,6 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
 import { creerScene } from './scene.js?v=4';
-import { chargerCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA } from './cerveau.js?v=4';
+import { chargerCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite } from './cerveau.js?v=5';
 import { MEMES, creerMemes } from './memes.js?v=6';
 
 const $ = id => document.getElementById(id);
@@ -113,7 +113,7 @@ function bulle(texte, qui, duree = 4000) {
   $('bulle').replaceChildren(d); ajuster(d, $('bulle'), 4.9);
   if (duree) minuteurBulle = setTimeout(() => $('bulle').replaceChildren(), duree);
 }
-function carte(v, d) {
+function carte(v, d, attente) {
   const c = $('carte');
   $('consigne').style.display = v ? 'none' : '';
   if (!v) { c.style.display = 'none'; return; }
@@ -121,7 +121,7 @@ function carte(v, d) {
   c.querySelector('b').textContent = (stats.donateurs[v.nom] ? '💎 ' : '') + '@' + v.nom + (v.vip ? '  ⭐ VIP' : '');
   const ph = $('photo'); ph.style.backgroundImage = ''; ph.textContent = v.nom.slice(0, 1).toUpperCase();
   if (v.photo) { const img = new Image(); img.referrerPolicy = 'no-referrer'; img.onload = () => { ph.style.backgroundImage = 'url(' + JSON.stringify(v.photo) + ')'; ph.textContent = ''; }; img.src = v.photo; }
-  const p = c.querySelector('p'); p.textContent = v.masque ? '••• message masqué •••' : '« ' + v.message + ' »';
+  const p = c.querySelector('p'); p.textContent = v.masque ? '••• message masqué •••' : attente ? '••• message reçu •••' : '« ' + v.message + ' »';
   for (let t = 4.6; t >= 2.2; t -= .2) { p.style.fontSize = t + 'cqw'; if (c.scrollHeight <= c.clientHeight) break; }
 }
 function tampon(texte, couleur) {
@@ -167,7 +167,7 @@ function ranger() {
   majAttente();
 }
 // filtre immédiat : une insulte ne doit jamais s'afficher, même avant le verdict
-const grossier = m => !!jugerLocal(m).masque;
+const grossier = m => masqueRapide(m) || !!jugerLocal(m).masque;
 function ajouterMessage(nom, message, photo) {
   message = String(message).replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!nom || !message || !lance) return;
@@ -215,6 +215,8 @@ function preparer() {
 }
 async function obtenirVerdict(v) {
   if (v.verdict) return v.verdict;
+  const garde = verdictSecurite(v.message); // détresse / mineur : réponse fixe, sans passer par l'IA
+  if (garde) return v.verdict = garde;
   v.attendIA = true;
   if (cleIA() && iaDisponible()) {
     const fin = Date.now() + 9500;
@@ -240,7 +242,7 @@ function phraseRefus() { // toutes les phrases passent avant qu'une revienne
   return dernierRefus = sacRefus.pop();
 }
 // pas de moquerie en plus sur un message de détresse ou un mineur
-const delicat = (v, d) => d.gag === 'triste' || d.gag === 'mineur' || /mourir|suicid|en finir|me tuer|plus envie de vivre|d[ée]prim|triste|harcel|\b(1[0-7]|[1-9]) ans\b/i.test(v.message);
+const delicat = (v, d) => d.securite || d.delicat || d.gag === 'triste' || d.gag === 'mineur' || /mourir|suicid|en finir|me tuer|plus envie de vivre|d[ée]prim|triste|harcel|\b(1[0-7]|[1-9]) ans\b/i.test(v.message);
 function chute(v, d, vite) { return delicat(v, d) ? null : parler(phraseRefus(), v.nom, '', vite, true); }
 
 /* ---------- Rappels likes et abonnement (entre deux visiteurs, jamais pendant une réponse) ---------- */
@@ -294,20 +296,23 @@ async function servir() {
   const perdu = () => g !== generation;
   if (!v.perso) v.perso = scene.arrivant(v.nom);
   ranger();
-  banniere(''); carte(v);
+  if (v.verdict?.masque) v.masque = true; // verdict déjà préparé : appliquer son masquage dès l'arrivée
+  banniere(''); carte(v, '', !v.verdict); // verdict inconnu : pseudo + « message reçu », jamais le texte brut
   await scene.presenter(v.perso, vite);
   if (perdu()) return;
   preparer();
-  // Marco répète le message (le temps que la décision arrive)
-  if (cfg.lire && !foule && !v.masque && !v.reponse && v.message.length <= 70) { scene.reflechir(v.perso); await parler('« ' + v.message + ' » ?', v.nom, 'lu', vite); }
-  if (perdu()) return;
   if (!v.verdict) { scene.reflechir(v.perso); bulle('Hmm…', null, 0); }
   const [res] = await Promise.all([obtenirVerdict(v), scene.attendre(.4 / vite)]);
   if (perdu()) return;
   let d = res;
   if (v.reponse && d.d === 'preuve') d = { ...d, d: 'non' };
   v.masque = v.masque || d.masque;
-  if (v.vip && d.d !== 'oui' && !d.masque) d = { d: 'oui', replique: 'Un VIP ? Pour toi, je ferme les yeux. Entre !', gag: 'aucun' };
+  // un cadeau ne force jamais l'entrée sur un cas de sécurité (mineur, arme, bagarre, ivre, insulte, masqué)
+  if (v.vip && d.d !== 'oui' && !d.masque && !casSecurite(v.message, d) && !casSecurite(v.avant, null)) d = { d: 'oui', replique: 'Un VIP ? Pour toi, je ferme les yeux. Entre !', gag: 'aucun' };
+  carte(v); // verdict connu : le texte ne s'affiche que s'il n'est pas masqué
+  // Marco répète le message, seulement après le verdict de masquage
+  if (cfg.lire && !foule && !v.masque && !v.reponse && v.message.length <= 70) { scene.reflechir(v.perso); await parler('« ' + v.message + ' » ?', v.nom, 'lu', vite); }
+  if (perdu()) return;
   const fois = passages.get(v.k) || 0;
   passages.set(v.k, fois + 1); if (passages.size > 2000) passages.clear();
   vus.set(v.k, Date.now()); if (vus.size > 2000) vus.clear();
@@ -331,13 +336,13 @@ async function servir() {
     stats.oui++; if (stats.habitues[v.nom] !== undefined || Object.keys(stats.habitues).length < 500) stats.habitues[v.nom] = (stats.habitues[v.nom] || 0) + 1;
     jouer('oui'); tampon('ENTRÉ ✓', '#3ddc84'); eclair('#3ddc84'); scene.marquer(v.perso, 'oui'); banniere('BIENVENUE AU PARADIS !', '#3ddc84');
     await scene.accepter(v.perso, Math.floor(Math.random() * 4), v.vip);
-  } else if (['arme', 'insulte'].includes(d.gag) || (d.masque && Math.random() < .5)) {
+  } else if (!d.securite && (['arme', 'insulte'].includes(d.gag) || (d.masque && Math.random() < .5))) {
     stats.benne++;
     jouer('non'); tampon('BANNI ✕', '#ff4d66'); eclair('#ff2244'); scene.marquer(v.perso, 'non'); banniere('À LA BENNE !', '#ffb300');
     await Promise.all([scene.jeter(v.perso), chute(v, d, vite)]);
   } else {
     stats.non++;
-    jouer('non'); tampon('RECALÉ ✕', '#ff4d66'); eclair('#ff2244'); scene.marquer(v.perso, 'non'); banniere('RENTRE CHEZ TOI !', '#ff4d66');
+    jouer('non'); tampon(d.securite ? 'PAS CE SOIR' : 'RECALÉ ✕', '#ff4d66'); eclair('#ff2244'); scene.marquer(v.perso, 'non'); banniere(d.intention === 'detresse' ? 'PRENDS SOIN DE TOI' : d.securite ? 'À BIENTÔT' : 'RENTRE CHEZ TOI !', '#ff4d66');
     await Promise.all([scene.refuser(v.perso, Math.floor(Math.random() * 4)), chute(v, d, vite)]);
   }
   if (perdu()) return;
@@ -383,7 +388,7 @@ function cadeau(e) {
   const niveau = e.pieces >= 100 ? 3 : e.pieces >= 10 ? 2 : 1;
   const deja = fileCadeaux.find(c => c.cle === e.cle && c.cadeau === e.cadeau);
   if (deja) deja.n += n; else fileCadeaux.push({ ...e, n, niveau });
-  if (niveau > 1) { const q = enPreuve.get(e.cle); if (q) { clearTimeout(q.expire); enPreuve.delete(e.cle); majAttente(); } }
+  if (niveau > 1) { const q = enPreuve.get(e.cle); if (q && !q.masque && !casSecurite(q.message, q.verdict)) { clearTimeout(q.expire); enPreuve.delete(e.cle); majAttente(); } }
   if (niveau === 1) {
     const v = file.find(x => x.k === e.cle);
     if (v) { v.vip = true; file.splice(file.indexOf(v), 1); file.unshift(v); v.rang = -1; ranger(); }
@@ -403,15 +408,25 @@ function annoncer() {
     phrase = hasard([`TOURNÉE GÉNÉRALE ! Merci ${c.nom} ! Tout le monde entre !`, `${c.nom} est le roi de la nuit ! Ouvrez les portes !`]);
     scene.feteGenerale(8); scene.pluie(200, 0, 3.5, .5);
     scene.emote('danse', 'content', 6);
-    const tous = file.splice(0, file.length);
+    const tous = [], restants = [];
+    for (const v of file) (v.masque || casSecurite(v.message, v.verdict) || casSecurite(v.avant, null) ? restants : tous).push(v);
+    file.length = 0; file.push(...restants); // les cas de sécurité restent en file, Marco les jugera normalement
+    if (restants.length) phrase = `TOURNÉE GÉNÉRALE ! Merci ${c.nom} ! Tout le monde entre… enfin, presque : Marco veille.`;
     stats.oui += tous.length;
     tous.forEach((v, i) => { if (v.perso) { const p = v.perso; setTimeout(async () => { await scene.aller(p, -.2, -.6, 2.6, 'danse'); await scene.aller(p, 0, -2.2, 2.6, 'danse'); scene.retirer(p); }, i * 250); } });
     ranger();
   } else if (c.niveau === 2) {
-    phrase = hasard([`${c.nom}, tapis rouge ! Tu passes en VIP !`, `Oh ! ${c.nom} régale. Entrée VIP immédiate !`]);
-    scene.feteGenerale(3); scene.emote('salut', 'content', 2.5);
-    if (courant?.k !== c.cle && !file.some(v => v.k === c.cle)) { const v = { nom: c.nom, k: c.cle, message: c.cadeau || '🎁', vip: true, verdict: { d: 'oui', replique: 'Place au VIP ! Entre, c’est chez toi.' } }; file.unshift(v); ranger(); }
-    else { const v = file.find(x => x.k === c.cle) || courant; v.vip = true; v.verdict = { d: 'oui', replique: 'Pour un VIP comme toi ? La porte est ouverte.' }; if (v !== courant) { file.splice(file.indexOf(v), 1); file.unshift(v); v.rang = -1; ranger(); } }
+    const concerne = file.find(x => x.k === c.cle) || (courant?.k === c.cle ? courant : null) || enPreuve.get(c.cle);
+    if (concerne && (concerne.masque || casSecurite(concerne.message, concerne.verdict) || casSecurite(concerne.avant, null))) {
+      // cadeau remercié, mais il n'achète pas l'entrée sur un cas de sécurité : Marco juge normalement
+      phrase = `Merci ${c.nom} ! Beau cadeau… mais là, Marco juge quand même.`;
+      scene.emote('salut', 'content', 2);
+    } else {
+      phrase = hasard([`${c.nom}, tapis rouge ! Tu passes en VIP !`, `Oh ! ${c.nom} régale. Entrée VIP immédiate !`]);
+      scene.feteGenerale(3); scene.emote('salut', 'content', 2.5);
+      if (courant?.k !== c.cle && !file.some(v => v.k === c.cle)) { const v = { nom: c.nom, k: c.cle, message: c.cadeau || '🎁', vip: true, verdict: { d: 'oui', replique: 'Place au VIP ! Entre, c’est chez toi.' } }; file.unshift(v); ranger(); }
+      else { const v = file.find(x => x.k === c.cle) || courant; v.vip = true; v.verdict = { d: 'oui', replique: 'Pour un VIP comme toi ? La porte est ouverte.' }; if (v !== courant) { file.splice(file.indexOf(v), 1); file.unshift(v); v.rang = -1; ranger(); } }
+    }
   } else {
     phrase = hasard([`Merci ${c.nom} ! Ton prochain passage est en VIP.`, `Une petite attention ? ${c.nom}, je te retiens. VIP !`]);
     if (!courant) scene.emote('salut', 'content', 2);
