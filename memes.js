@@ -34,69 +34,108 @@ const MOTIFS_SEULS = {
 };
 export const memeSeul = message => { const t = normaliser(message); return MEMES.find(m => MOTIFS_SEULS[m.id].test(t)) || null; };
 
-export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut = () => {}, peutJouer = () => true, auFin = () => {}, attenteMax = 6000, reessai = 250 }) {
-  const fichiers = {};               // id -> { nom du fichier, son décodé ou lecteur de secours }
+export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut = () => {}, peutJouer = () => true, auFin = () => {}, auBilan = () => {}, attenteMax = 6000, reessai = 250 }) {
+  const fichiers = {};               // id -> { url, tampon|lecteur, duree, avertissement }
   const dernier = new Map();         // id du mème -> heure du dernier passage
-  const spectateurs = new Map();     // pseudo -> heure de son dernier mème
-  let courant = null, attente = null, libreA = 0, minuteur = 0;
-
-  async function chercher(id, extensions) {
-    for (const x of extensions) {
-      const url = `meme-${id}.${x}`;
-      try { if ((await fetch(url, { method: 'HEAD', cache: 'no-cache' })).ok) return url; } catch {}
-    }
-    return null;
-  }
+  const spectateurs = new Map();     // pseudo -> heure de son dernier mème JOUÉ
+  let courant = null, attente = null, libreA = 0, minuteur = 0, minuteurAttente = 0;
   const EXTENSIONS = ['mov', 'MOV', 'mp4', 'MP4', 'webm', 'mp3', 'm4a', 'ogg', 'wav']; // vidéos d'abord
 
-  // Le son est extrait et décodé dès l'ouverture de la page : la vidéo n'est jamais affichée.
+  // Requête bornée : un HEAD/GET qui pend ne bloque plus le préchargement.
+  async function fetchBorne(url, options, delai) {
+    if (typeof AbortController === 'undefined') return fetch(url, options);
+    const controleur = new AbortController();
+    const t = setTimeout(() => controleur.abort(), delai);
+    try { return await fetch(url, { ...options, signal: controleur.signal }); }
+    finally { clearTimeout(t); }
+  }
+  const avecDelai = (promesse, delai) => Promise.race([promesse,
+    new Promise((_, rejet) => setTimeout(() => rejet(new Error('délai dépassé')), delai))]);
+
+  // Essaie les extensions jusqu'à un son réellement jouable (E29) :
+  // un .mov indécodable ne masque plus le .mp3 lisible à côté.
   async function charger(m) {
-    const url = await chercher(m.id, EXTENSIONS);
-    if (!url) return fichiers[m.id] = {};
-    const f = fichiers[m.id] = { url };
-    try {
-      const octets = await (await fetch(url)).arrayBuffer();
-      const decodeur = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, 44100);
-      f.tampon = await decodeur.decodeAudioData(octets);
-    } catch { // secours : un lecteur audio ordinaire lit la piste son du fichier
-      const a = new Audio();
-      const lisible = await new Promise(ok => { a.onloadedmetadata = () => ok(true); a.onerror = () => ok(false); setTimeout(() => ok(false), 15000); a.preload = 'auto'; a.src = url; });
-      if (lisible) f.lecteur = a; else f.illisible = true;
+    const essais = [];
+    for (const x of EXTENSIONS) {
+      const url = `meme-${m.id}.${x}`;
+      let present = false;
+      try { present = (await fetchBorne(url, { method: 'HEAD', cache: 'no-cache' }, 6000)).ok; } catch {}
+      if (!present) continue;
+      try {
+        const reponse = await fetchBorne(url, { cache: 'no-cache' }, 10000);
+        if (reponse.ok === false) throw new Error('HTTP ' + reponse.status);
+        const octets = await avecDelai(reponse.arrayBuffer(), 10000);
+        const decodeur = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, 44100);
+        const tampon = await avecDelai(decodeur.decodeAudioData(octets), 10000);
+        fichiers[m.id] = { url, tampon, duree: tampon.duration, essais,
+          avertissement: tampon.duration > 15
+            ? `⚠ ${m.nom} : ${Math.round(tampon.duration)} s décodées gardées en mémoire (~${Math.round(tampon.duration * tampon.sampleRate * tampon.numberOfChannels * 4 / 1048576)} Mo), lecture tronquée à 10 s — un fichier court serait plus léger.`
+            : '' };
+        auBilan(); return;
+      } catch { essais.push(url + ' indécodable'); }
+      // Secours : un lecteur audio ordinaire lit la piste son du fichier.
+      try {
+        const a = new Audio();
+        const lisible = await avecDelai(new Promise(ok => {
+          a.onloadedmetadata = () => ok(true); a.onerror = () => ok(false);
+          a.preload = 'auto'; a.src = url;
+        }), 10000);
+        if (lisible) {
+          fichiers[m.id] = { url, lecteur: a, duree: a.duration || 0, essais,
+            avertissement: a.duration > 15 ? `⚠ ${m.nom} : fichier de ${Math.round(a.duration)} s, lecture tronquée à 10 s.` : '' };
+          auBilan(); return;
+        }
+        essais.push(url + ' illisible');
+      } catch { essais.push(url + ' illisible'); }
     }
+    fichiers[m.id] = essais.length ? { illisible: true, essais } : {};
+    auBilan();
   }
   const precharger = () => Promise.all(MEMES.map(charger));
   const jouable = m => !!(fichiers[m.id]?.tampon || fichiers[m.id]?.lecteur);
 
-  async function jouer(m) {
+  async function jouer(m, pseudo) {
+    if (!sonActif()) return false; // sons coupés : Marco n'est jamais bloqué par un mème muet
     const moi = courant = { m, sortie: null, source: null, lecteur: null };
     dernier.set(m.id, Date.now());
+    if (pseudo) { // cooldown spectateur consommé à la lecture seulement
+      spectateurs.set(String(pseudo).toLowerCase(), Date.now());
+      if (spectateurs.size > 2000) spectateurs.clear();
+    }
     auDebut();
     const f = fichiers[m.id] || {};
     const finir = apres => { if (courant !== moi) return; clearTimeout(minuteur); minuteur = setTimeout(() => { if (courant === moi) arreter(true); }, apres); };
     finir(DUREE_MAX);
-    if (f.tampon) {
-      const a = contexte(), gain = moi.sortie = a.createGain();
-      gain.gain.value = sonActif() ? Math.min(1.6, volume()) : 0; // plafond anti-saturation
-      gain.connect(a.destination); // sans cette connexion, le mème décodé est muet
-      const s = moi.source = a.createBufferSource(); s.buffer = f.tampon; s.connect(gain); s.start();
-      finir(Math.min(DUREE_MAX, f.tampon.duration * 1000 + 200));
-    } else {
-      const l = moi.lecteur = f.lecteur;
-      l.muted = !sonActif(); l.volume = Math.min(1, Math.max(0, volume())); l.currentTime = 0; // volume aussi en mode secours
-      l.onended = () => finir(200);
-      try { await l.play(); } catch { finir(0); }
-    }
+    try {
+      if (f.tampon) {
+        const a = contexte(), gain = moi.sortie = a.createGain();
+        gain.gain.value = Math.min(1.6, Math.max(0, volume())); // plafond anti-saturation
+        gain.connect(a.destination); // sans cette connexion, le mème décodé est muet
+        const s = moi.source = a.createBufferSource(); s.buffer = f.tampon; s.connect(gain); s.start();
+        finir(Math.min(DUREE_MAX, f.tampon.duration * 1000 + 200));
+      } else if (f.lecteur) {
+        const l = moi.lecteur = f.lecteur;
+        l.muted = false;
+        l.volume = Math.min(1, Math.max(0, volume() / 1.6)); // aligné sur le plafond décodé 1,6
+        l.currentTime = 0;
+        l.onended = () => finir(200);
+        await l.play();
+      } else finir(0);
+    } catch { finir(0); } // erreur audio : libération immédiate, pas 10 s de blocage
+    return true;
   }
 
   // Un mème en attente ne démarre que si l'arbitre audio l'autorise (Marco ne
-  // parle pas) et après la respiration entre mèmes ; passé sa limite, il est
-  // abandonné proprement au lieu de surgir trop tard.
+  // parle pas) et après la respiration entre mèmes ; attente totale bornée
+  // (12 s max depuis le message) au lieu de surgir hors contexte.
   function programmerAttente() {
+    clearTimeout(minuteurAttente);
     if (!attente) return;
-    setTimeout(() => {
-      if (!attente || courant) { if (attente) programmerAttente(); return; }
-      if (!actif() || Date.now() > attente.limite) { attente = null; return; }
-      if (Date.now() >= libreA && peutJouer()) { const { m } = attente; attente = null; jouer(m); }
+    minuteurAttente = setTimeout(() => {
+      if (!attente) return;
+      if (courant) { programmerAttente(); return; }
+      if (!actif() || !sonActif() || Date.now() > attente.limite) { attente = null; return; }
+      if (Date.now() >= libreA && peutJouer()) { const { m, pseudo } = attente; attente = null; jouer(m, pseudo); }
       else programmerAttente();
     }, reessai);
   }
@@ -105,7 +144,7 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut =
     if (courant) { courant.lecteur?.pause(); try { courant.source?.stop(); } catch {} courant.sortie?.disconnect(); libreA = Date.now() + PAUSE_ENTRE; }
     courant = null;
     auFin(); // l'arbitre peut prononcer la phrase qui attendait
-    if (!enchainer) { attente = null; return; }
+    if (!enchainer) { attente = null; clearTimeout(minuteurAttente); return; }
     programmerAttente();
   }
 
@@ -118,28 +157,42 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut =
     if (t - (spectateurs.get(k) || 0) < REPOS_SPECTATEUR) return 'repos';
     if (courant?.m === m || attente?.m === m) return 'repos';
     if (attente) return 'occupe';
-    if (!jouable(m)) { // pas de fichier : Marco réagira verbalement, anti-spam consommé quand même
-      dernier.set(m.id, t); spectateurs.set(k, t); if (spectateurs.size > 2000) spectateurs.clear();
+    if (!jouable(m)) { // pas de fichier : Marco réagira verbalement, anti-spam du mème consommé
+      dernier.set(m.id, t);
       return 'sansfichier';
     }
-    spectateurs.set(k, t); if (spectateurs.size > 2000) spectateurs.clear();
-    if (courant) { attente = { m, limite: t + DUREE_MAX + PAUSE_ENTRE + attenteMax }; programmerAttente(); return 'attente'; }
-    if (!peutJouer()) { attente = { m, limite: t + attenteMax }; programmerAttente(); return 'attente'; } // Marco parle : le mème attend
-    if (t < libreA) { attente = { m, limite: libreA + attenteMax }; programmerAttente(); return 'attente'; }
-    jouer(m); return 'joue';
+    if (!sonActif()) { dernier.set(m.id, t); return 'muet'; } // réaction de Marco, aucun blocage audio
+    const limite = t + Math.min(12000, attenteMax + PAUSE_ENTRE);
+    if (courant || !peutJouer() || t < libreA) {
+      attente = { m, pseudo, limite: Math.min(limite, Math.max(t + attenteMax, libreA)) };
+      programmerAttente(); return 'attente';
+    }
+    jouer(m, pseudo); return 'joue';
   }
 
   return {
     lire, precharger,
-    tester(id) { const m = MEMES.find(x => x.id === id); if (!m || !jouable(m)) return false; arreter(false); if (peutJouer()) jouer(m); else { attente = { m, limite: Date.now() + attenteMax }; programmerAttente(); } return true; },
+    tester(id) {
+      const m = MEMES.find(x => x.id === id);
+      if (!m || !jouable(m) || !actif() || !sonActif()) return false; // cohérent avec les interrupteurs
+      arreter(false);
+      if (peutJouer()) jouer(m);
+      else { attente = { m, limite: Date.now() + attenteMax }; programmerAttente(); }
+      return true;
+    },
     arreter: () => arreter(false),
     raz() { arreter(false); dernier.clear(); spectateurs.clear(); libreA = 0; },
     get enCours() { return courant?.m.id || null; },
-    bilan: () => MEMES.map(m => {
+    bilan: () => MEMES.flatMap(m => {
       const f = fichiers[m.id] || {};
-      if (!f.url) return `⚠ ${m.nom} : fichier manquant (meme-${m.id}.mov)`;
-      if (f.illisible) return `✗ ${m.nom} : ${f.url} illisible sur cet appareil`;
-      return jouable(m) ? `✓ ${m.nom} : son prêt (${f.url})` : `… ${m.nom} : chargement de ${f.url}`;
+      const lignes = [];
+      if (!f.url && !f.illisible) lignes.push(`⚠ ${m.nom} : fichier manquant (meme-${m.id}.mov)`);
+      else if (f.illisible) lignes.push(`✗ ${m.nom} : aucun fichier lisible (${(f.essais || []).join(', ')})`);
+      else if (jouable(m)) lignes.push(`✓ ${m.nom} : son prêt (${f.url}${f.duree ? ', ' + Math.round(f.duree) + ' s' : ''})`);
+      else lignes.push(`… ${m.nom} : chargement en cours`);
+      if (f.essais?.length && jouable(m)) lignes.push(`  (essayé avant : ${f.essais.join(', ')})`);
+      if (f.avertissement) lignes.push(f.avertissement);
+      return lignes;
     }),
   };
 }

@@ -96,17 +96,19 @@ export function apparence(pseudo) {
 /* ---------- Poses : angles cibles ---------- */
 // [épaule x, épaule z, coude x, coude z] pour bras gauche puis droit ; torse [x,y] ; tête [x,y,z] ; hanches ; genoux ; hauteur
 const BASE = { bg: [0, -.12, -.15, 0], bd: [0, .12, -.15, 0], torse: [0, 0], tete: [0, 0, 0], hg: [0, 0], hd: [0, 0], kg: 0, kd: 0, y: 0 };
+const POSE_REPOS = Object.freeze({});
+const POSE_CROIS = Object.freeze({ bg: [-.55, -.02, -.95, 1.25], bd: [-.62, .02, -.85, -1.25], tete: [-.04, 0, 0] });
 const POSES = {
-  repos: () => ({}),
+  repos: () => POSE_REPOS,
   marche: t => { const s = Math.sin(t * 8.5); return { hg: [-s * .55, 0], hd: [s * .55, 0], kg: Math.max(0, s) * .7, kd: Math.max(0, -s) * .7, bg: [s * .5, -.12, -.3, 0], bd: [-s * .5, .12, -.3, 0], y: Math.abs(Math.cos(t * 8.5)) * .045, torse: [.06, s * .08] }; },
-  crois: () => ({ bg: [-.55, -.02, -.95, 1.25], bd: [-.62, .02, -.85, -1.25], tete: [-.04, 0, 0] }),
+  crois: () => POSE_CROIS,
   reflechit: t => ({ bg: [-.45, .05, -.9, 1.2], bd: [-.75, .02, -1.95, -.35], tete: [.04, -.12, .17 + Math.sin(t * 2) * .03], torse: [0, -.08] }),
-  stop: () => ({ bd: [-1.55, .1, -.05, 0], bg: [0, -.45, -1.4, .5], torse: [.08, 0], hg: [0, -.08], hd: [0, .08] }),
+  stop: () => POSES_STATIQUES.stop,
   non: t => ({ bg: [-.55, -.02, -.95, 1.25], bd: [-.62, .02, -.85, -1.25], tete: [0, Math.sin(t * 9) * .42, 0] }),
-  ouvre: () => ({ bd: [-.25, 1.35, -.35, 0], bg: [-.3, -.1, -1.3, 1.1], torse: [.28, .15], tete: [.12, .25, 0] }),
+  ouvre: () => POSES_STATIQUES.ouvre,
   preuve: t => ({ bd: [-1.15, .12, -.55, 0], bg: [0, -.55, -1.5, .9], torse: [.06, 0], tete: [0, 0, -.12 + Math.sin(t * 3) * .02] }),
-  pouce: () => ({ bd: [-1.25, .15, -1.1, 0], tete: [.08, 0, .05] }),
-  facepalm: () => ({ bd: [-1.0, -.28, -2.0, 0], tete: [.3, 0, 0], torse: [.12, 0] }),
+  pouce: () => POSES_STATIQUES.pouce,
+  facepalm: () => POSES_STATIQUES.facepalm,
   rire: t => ({ bg: [-.3, -.35, -1.2, .7], bd: [-.3, .35, -1.2, -.7], torse: [-.14 + Math.sin(t * 16) * .05, 0], tete: [-.3, 0, 0] }),
   salut: t => ({ bd: [-.1, 2.5, -.4, Math.sin(t * 10) * .5], tete: [0, 0, .1] }),
   danse: t => { const s = Math.sin(t * 7.4), c = Math.cos(t * 7.4); return { bg: [-.4 + s * .5, -1.9 - c * .3, -1.2, 0], bd: [-.4 - s * .5, 1.9 - c * .3, -1.2, 0], torse: [.05, s * .3], tete: [0, -s * .2, s * .12], hg: [-Math.max(0, s) * .5, 0], hd: [-Math.max(0, -s) * .5, 0], kg: Math.max(0, s) * .9, kd: Math.max(0, -s) * .9, y: Math.abs(c) * .09 }; },
@@ -115,42 +117,53 @@ const POSES = {
   triste: t => ({ tete: [.5, Math.sin(t * 2) * .12, 0], torse: [.3, 0], bg: [.1, -.05, 0, 0], bd: [.1, .05, 0, 0] }),
   panique: t => ({ bg: [Math.sin(t * 22) * 1.2, -2.2, -.6, 0], bd: [Math.cos(t * 22) * 1.2, 2.2, -.6, 0], hg: [Math.sin(t * 19) * .8, 0], hd: [-Math.sin(t * 19) * .8, 0], kg: .7, kd: .7 }),
   doigt: t => ({ bd: [-1.35, .2, -1.65, Math.sin(t * 14) * .45], bg: [-.3, -.35, -1.2, .7], tete: [0, Math.sin(t * 14) * .18, -.06] }),
-  montre: () => ({ bg: [-1.0, .25, -1.7, .5], tete: [.35, -.3, 0] }),
+  montre: () => POSES_STATIQUES.montre,
   muscles: t => ({ bg: [0, -1.55, -2.1 - Math.sin(t * 9) * .2, 0], bd: [0, 1.55, -2.1 - Math.sin(t * 9) * .2, 0], tete: [-.12, Math.sin(t * 3) * .3, 0], torse: [-.08, 0] }),
   baille: t => ({ bg: [-.2, -2.6, -.5, 0], bd: [-1.9, -.1, -2.1, 0], tete: [-.35, 0, .08], torse: [-.12, 0] }),
-  yeux: () => ({ bd: [-1.35, -.45, -2.1, 0], bg: [-1.35, .45, -2.1, 0], tete: [.15, .2, 0] }),
+  yeux: () => POSES_STATIQUES.yeux,
   talkie: t => ({ bd: [-.75, .1, -2.25, -.2], tete: [.05, -.2, .18], bg: [0, -.2, -.3, 0], torse: [0, Math.sin(t * 2) * .05] }),
-  calin: () => ({ bg: [-1.35, -.55, -.7, .35], bd: [-1.35, .55, -.7, -.35], torse: [.16, 0], tete: [.1, 0, .2] }),
-  donne: () => ({ bd: [-1.25, .05, -.35, 0], tete: [.15, 0, 0], torse: [.15, 0] }),
+  calin: () => POSES_STATIQUES.calin,
+  donne: () => POSES_STATIQUES.donne,
   micro: t => ({ bd: [-.95, -.15, -2.05, 0], bg: [-.3, -1.5 + Math.sin(t * 6) * .4, -.6, 0], tete: [-.2, 0, Math.sin(t * 6) * .2], torse: [0, Math.sin(t * 3) * .25], y: Math.abs(Math.sin(t * 6)) * .06 }),
   ivre: t => ({ torse: [Math.sin(t * 2.3) * .25, 0], tete: [.2, 0, Math.sin(t * 3.1) * .4], bg: [0, -.6 - Math.sin(t * 2) * .4, -.3, 0], bd: [0, .6 - Math.sin(t * 2) * .4, -.3, 0], hg: [0, -.15], hd: [0, .15] }),
   supplie: t => ({ bg: [-.95, .25, -1.3, .55], bd: [-.95, -.25, -1.3, -.55], tete: [-.15, 0, Math.sin(t * 3) * .1], torse: [.1, 0] }),
 };
+const POSES_STATIQUES = {
+  stop: Object.freeze({ bd: [-1.55, .1, -.05, 0], bg: [0, -.45, -1.4, .5], torse: [.08, 0], hg: [0, -.08], hd: [0, .08] }),
+  ouvre: Object.freeze({ bd: [-.25, 1.35, -.35, 0], bg: [-.3, -.1, -1.3, 1.1], torse: [.28, .15], tete: [.12, .25, 0] }),
+  pouce: Object.freeze({ bd: [-1.25, .15, -1.1, 0], tete: [.08, 0, .05] }),
+  facepalm: Object.freeze({ bd: [-1.0, -.28, -2.0, 0], tete: [.3, 0, 0], torse: [.12, 0] }),
+  montre: Object.freeze({ bg: [-1.0, .25, -1.7, .5], tete: [.35, -.3, 0] }),
+  yeux: Object.freeze({ bd: [-1.35, -.45, -2.1, 0], bg: [-1.35, .45, -2.1, 0], tete: [.15, .2, 0] }),
+  calin: Object.freeze({ bg: [-1.35, -.55, -.7, .35], bd: [-1.35, .55, -.7, -.35], torse: [.16, 0], tete: [.1, 0, .2] }),
+  donne: Object.freeze({ bd: [-1.25, .05, -.35, 0], tete: [.15, 0, 0], torse: [.15, 0] }),
+};
 const HUMEURS = { neutre: [0, 0, 1, 1], content: [.02, -.12, 1.5, 1], fache: [-.02, .38, 1.1, 1], surpris: [.04, -.05, .7, 3], doute: [0, 0, .8, 1], triste: [.01, -.3, .9, 1] };
 
 function animerPerso(p, t, dt) {
-  const k = 1 - Math.exp(-dt * 11), c = { ...BASE, ...POSES[p.cible](t + p.phase) }, a = p.pose;
+  const k = 1 - Math.exp(-dt * 11), pose = (POSES[p.cible] || POSES.repos)(t + p.phase), a = p.pose;
   for (const n in BASE) {
-    const v = c[n];
+    const v = pose[n] !== undefined ? pose[n] : BASE[n];
     if (Array.isArray(v)) { a[n] ||= [...v]; for (let i = 0; i < v.length; i++) a[n][i] += (v[i] - a[n][i]) * k; }
     else { a[n] ??= v; a[n] += (v - a[n]) * k; }
   }
   const resp = Math.sin((t + p.phase) * 2.1);
   p.corps.position.y = a.y;
-  for (const [n, br] of [['bg', p.bg], ['bd', p.bd]]) { br.e.rotation.set(a[n][0], 0, a[n][1] + (n === 'bg' ? -1 : 1) * resp * .012); br.k.rotation.set(a[n][2], 0, a[n][3]); }
+  p.bg.e.rotation.set(a.bg[0], 0, a.bg[1] - resp * .012); p.bg.k.rotation.set(a.bg[2], 0, a.bg[3]);
+  p.bd.e.rotation.set(a.bd[0], 0, a.bd[1] + resp * .012); p.bd.k.rotation.set(a.bd[2], 0, a.bd[3]);
   p.torse.rotation.set(a.torse[0], a.torse[1], 0); p.torse.scale.y = 1 + resp * .012;
   p.tete.rotation.set(a.tete[0], a.tete[1] + Math.sin(t * .7 + p.phase) * .06, a.tete[2]);
   p.jg.h.rotation.set(a.hg[0], 0, a.hg[1]); p.jd.h.rotation.set(a.hd[0], 0, a.hd[1]);
   p.jg.g.rotation.x = a.kg; p.jd.g.rotation.x = a.kd;
   // visage
-  const h = HUMEURS[p.humeur];
-  p.sourcils.forEach((s, i) => {
-    const c2 = i ? 1 : -1;
+  const h = HUMEURS[p.humeur] || HUMEURS.neutre;
+  for (let i = 0; i < 2; i++) {
+    const s = p.sourcils[i];
     s.position.y += (.232 + h[0] + (p.humeur === 'doute' && i ? .035 : 0) - s.position.y) * k;
-    s.rotation.z += (c2 * h[1] - s.rotation.z) * k;
-  });
+    s.rotation.z += ((i ? 1 : -1) * h[1] - s.rotation.z) * k;
+  }
   p.clin -= dt; if (p.clin < -.12) p.clin = rnd(1.5, 5);
-  p.yeux.forEach(y => y.scale.y = p.clin < 0 ? .1 : 1);
+  p.yeux[0].scale.y = p.yeux[1].scale.y = p.clin < 0 ? .1 : 1;
   p.bouche.scale.x += (h[2] - p.bouche.scale.x) * k;
   p.bouche.scale.y += ((p.parle > 0 ? 1.2 + Math.abs(Math.sin(t * 17)) * 3 : h[3]) - p.bouche.scale.y) * Math.min(1, k * 2);
   p.parle -= dt;
@@ -177,9 +190,32 @@ function fusionner(groupeSource) {
 }
 
 /* ---------- Scène ---------- */
-export function creerScene(canvas, nomClub) {
+export function creerScene(canvas) {
   const rendu = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  let ratio = Math.min(devicePixelRatio || 1, 1.5);
+  let contextePerdu = false, rechargement = false, bandeauContexte = null;
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault(); // permet la restauration par le navigateur
+    contextePerdu = true;
+    if (!bandeauContexte && canvas.parentElement) {
+      bandeauContexte = document.createElement('div');
+      bandeauContexte.setAttribute('role', 'alert');
+      bandeauContexte.style.cssText = 'position:absolute;left:3cqw;right:3cqw;top:34cqh;z-index:9;background:#2a0a3df2;border:2px solid #ff2d95;border-radius:3cqh;padding:1.2cqh 3cqw;text-align:center;font-weight:800;font-size:min(4.2cqw,2.2cqh);color:#fff';
+      bandeauContexte.textContent = '⚠️ Image 3D perdue (contexte WebGL). Marco continue en coulisses ; si l’image ne revient pas, recharge la page.';
+      const b = document.createElement('button');
+      b.textContent = 'Recharger la page';
+      b.style.cssText = 'display:block;margin:1cqh auto 0;padding:10px 18px;border:0;border-radius:12px;background:linear-gradient(90deg,#ff2d95,#7c4dff);color:#fff;font-weight:800;font-size:15px';
+      b.onclick = () => location.reload();
+      bandeauContexte.append(b);
+      canvas.parentElement.append(bandeauContexte);
+    }
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    contextePerdu = false;
+    if (bandeauContexte) bandeauContexte.firstChild.textContent = 'Image 3D retrouvée : rechargement propre de la page…';
+    if (!rechargement) { rechargement = true; setTimeout(() => location.reload(), 600); }
+  });
+  const ratioMax = Math.min(devicePixelRatio || 1, 1.25); // DPR plafonné tablette (E26)
+  let ratio = ratioMax;
   rendu.setPixelRatio(ratio);
   const scene = new T.Scene(); scene.background = new T.Color(0x0a0620); scene.fog = new T.Fog(0x0a0620, 13, 30);
   const camera = new T.PerspectiveCamera(42, 9 / 16, .1, 60);
@@ -207,10 +243,10 @@ export function creerScene(canvas, nomClub) {
   const vitre = uni(0x3b2a6e), allumee = uni(0xffc766);
   for (const sx of [-2.55, 2.55]) for (const sy of [4.5, 5.6]) { mesh(boite(.7, .75, .04), or, sx, sy, -1.44, decor); mesh(boite(.6, .65, .04), Math.random() < .5 ? allumee : vitre, sx, sy, -1.42, decor); }
   const nuit = mat(0x140c2e);
-  for (let i = 0; i < 12; i++) {
-    const x = (i < 6 ? -1 : 1) * rnd(4.6, 11), h = rnd(3, 9);
-    mesh(boite(rnd(1.2, 2.2), h, 1), nuit, x, h / 2, rnd(-7, -3), decor);
-    for (let k = 0; k < 7; k++) mesh(boite(.14, .2, .02), allumee, x + rnd(-.5, .5), rnd(.8, h - .3), -2.45, decor);
+  for (let i = 0; i < 8; i++) {
+    const x = (i < 4 ? -1 : 1) * rnd(3.4, 5.6), h = rnd(3, 8), z = rnd(-6, -3.4);
+    mesh(boite(rnd(1.2, 2), h, 1), nuit, x, h / 2, z, decor);
+    for (let k = 0; k < 6; k++) mesh(boite(.14, .2, .02), allumee, x + rnd(-.45, .45), rnd(.8, h - .3), z + .51, decor);
   }
   // sol, tapis, trottoir
   mesh(boite(24, .2, 16), mat(0x171326), 0, -.1, 2, decor);
@@ -229,10 +265,12 @@ export function creerScene(canvas, nomClub) {
     });
   }
   // lampadaires, plantes, enceintes
-  for (const x of [-3.1, 3.1]) { mesh(cyl(.05, .07, 3.4), mat(0x2b2940), x, 1.7, -.7, decor); mesh(boule(.14), uni(0xffe2a8), x, 3.5, -.7, decor); }
+  for (const x of [-2.35, 2.35]) { mesh(cyl(.05, .07, 3.4), mat(0x2b2940), x, 1.7, -.7, decor); mesh(boule(.14), uni(0xffe2a8), x, 3.5, -.7, decor); }
   for (const x of [-1.5, 1.5]) { mesh(cyl(.2, .15, .4), or, x, .2, -1.15, decor); for (let i = 0; i < 4; i++) mesh(boule(.2 - i * .03, 8), mat(0x1f7a4c), x + rnd(-.05, .05), .55 + i * .22, -1.15, decor); }
-  scene.add(fusionner(decor));
-  lueur(0xffd98a, 1.8, 1.8, -3.1, 3.5, -.6, scene); lueur(0xffd98a, 1.8, 1.8, 3.1, 3.5, -.6, scene);
+  const decorFusionne = fusionner(decor);
+  decorFusionne.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); // décor fixe (E26)
+  scene.add(decorFusionne);
+  lueur(0xffd98a, 1.8, 1.8, -2.35, 3.5, -.6, scene); lueur(0xffd98a, 1.8, 1.8, 2.35, 3.5, -.6, scene);
   // intérieur de la boîte : piste colorée et danseurs en silhouette
   mesh(new T.PlaneGeometry(2.4, 3.4), uni(0x2a0645), 0, 1.6, -3.1, scene);
   const feux = [0xff2d95, 0x1fe0ff, 0xffd23f, 0x8a4bff].map((c, i) => lueur(c, 1.5, 1.5, -0.7 + i * .47, 1.2 + (i % 2), -2.9, scene, .8));
@@ -245,19 +283,9 @@ export function creerScene(canvas, nomClub) {
     return pivot;
   });
   const lumiereSol = mesh(new T.PlaneGeometry(2, 2.2), uni(0xb026ff, { transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, map: halo }), 0, .03, -.7, scene); lumiereSol.rotation.x = -Math.PI / 2;
-  // enseigne
-  const texteNeon = (txt, c, taille, w, h) => toile(w, h, x => {
-    x.font = `900 ${taille}px system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-    const f = Math.min(1, (w - 60) / x.measureText(txt).width); x.translate(w / 2, h / 2); x.scale(f, 1);
-    x.shadowColor = c; x.fillStyle = c; for (const b of [36, 18]) { x.shadowBlur = b; x.fillText(txt, 0, 0); }
-    x.shadowBlur = 6; x.fillStyle = '#fff'; x.fillText(txt, 0, 0);
-  });
-  const enseigne = mesh(new T.PlaneGeometry(3, .75), uni(0xffffff, { map: texteNeon(nomClub, '#ff2d95', 120, 768, 192), transparent: true, depthWrite: false }), 0, 3.85, -1.35, scene);
-  const sous = mesh(new T.PlaneGeometry(1.6, .3), uni(0xffffff, { map: texteNeon('★ CLUB ★', '#1fe0ff', 80, 512, 96), transparent: true, depthWrite: false }), 0, 3.47, -.88, scene);
-  enseigne.visible = sous.visible = false; // le nom est affiché par la page, toujours lisible
-  const haloEnseigne = lueur(0xff2d95, 4, 1.8, 0, 3.85, -1.3, scene, .35);
+  const haloEnseigne = lueur(0xff2d95, 4, 1.8, 0, 3.85, -1.3, scene, .35); // halo façade (le nom est en HTML)
   // tubes néon
-  const tube = (x, y, c) => { mesh(cyl(.03, .03, 2.6, 6), uni(c), x, y, -1.4, scene); lueur(c, .55, 3, x, y, -1.35, scene, .55); };
+  const tube = (x, y, c) => { const m = mesh(cyl(.03, .03, 2.6, 6), uni(c), x, y, -1.4, scene); m.matrixAutoUpdate = false; m.updateMatrix(); lueur(c, .55, 3, x, y, -1.35, scene, .55); };
   tube(-1.35, 1.6, 0x1fe0ff); tube(1.35, 1.6, 0xff2d95);
   // étoiles et lune
   const et = new Float32Array(600); for (let i = 0; i < 600; i += 3) { et[i] = rnd(-16, 16); et[i + 1] = rnd(5, 15); et[i + 2] = -12; }
@@ -307,18 +335,25 @@ export function creerScene(canvas, nomClub) {
   videur.cible = 'crois'; scene.add(videur.racine);
 
   const PLACE = [-.42, -.05];
-  const FILE = [[-1.08, .75], [-1.28, 1.6], [-1.22, 2.45], [-1.02, 3.25], [-1.55, 3.8], [-1.95, 3]];
+  const FILE = [[-1.0, .6], [-1.15, 0], [-1.05, -.6], [-.45, 1.0], [-.4, 1.6]]; // dans le champ portrait, le long du cordon
   const acteurs = new Set(), taches = new Set();
+  let generationScene = 0; // annulation Passer/Vider
 
   function etiquette(nom) {
-    const court = nom.length > 14 ? nom.slice(0, 13) + '…' : nom;
-    const t = toile(256, 56, x => {
-      x.font = '700 28px system-ui, sans-serif'; const w = Math.min(248, x.measureText(court).width + 24);
-      x.fillStyle = 'rgba(12,6,30,.82)'; x.beginPath(); x.roundRect((256 - w) / 2, 6, w, 44, 22); x.fill();
-      x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(court, 128, 29, 232);
+    const graphemes = typeof Intl !== 'undefined' && Intl.Segmenter
+      ? [...new Intl.Segmenter('fr', { granularity: 'grapheme' }).segment(nom)].map(x => x.segment)
+      : Array.from(nom);
+    const court = graphemes.length > 14 ? graphemes.slice(0, 13).join('') + '…' : nom;
+    const t = toile(256, 64, x => {
+      x.font = '800 32px system-ui, sans-serif'; const w = Math.min(248, x.measureText(court).width + 28);
+      x.fillStyle = 'rgba(12,6,30,.88)'; x.beginPath(); if (x.roundRect) x.roundRect((256 - w) / 2, 7, w, 50, 25); else x.rect((256 - w) / 2, 7, w, 50); x.fill();
+      x.strokeStyle = 'rgba(31,224,255,.8)'; x.lineWidth = 3; x.stroke();
+      x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      if ('direction' in x) x.direction = 'auto';
+      x.fillText(court, 128, 33, 232);
     });
-    const s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
-    s.scale.set(.82, .18, 1); s.position.y = 1.82; s.renderOrder = 5; return s;
+    const s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: true, transparent: true }));
+    s.scale.set(.9, .225, 1); s.position.y = 1.86; s.renderOrder = 5; return s;
   }
   function arrivant(nom, depuis = [-2.9, 2.2]) {
     const a = apparence(nom), p = creerPerso(a);
@@ -331,7 +366,7 @@ export function creerScene(canvas, nomClub) {
     scene.remove(p.racine); p.etiq.material.map.dispose(); p.etiq.material.dispose();
   }
   // tâche animée : f(progression 0..1, temps) pendant d secondes
-  const anime = (d, f) => new Promise(fin => taches.add({ t: 0, d, f, fin }));
+  const anime = (d, f) => new Promise(fin => taches.add({ t: 0, d: Number.isFinite(d) && d > 0 ? d : 0, f, fin }));
   const attendre = d => anime(d, () => {});
   const lisse = x => x * x * (3 - 2 * x);
   const tourner = (o, angle, k) => { let d = angle - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * k; };
@@ -357,37 +392,41 @@ export function creerScene(canvas, nomClub) {
     reflechir(p) { videur.cible = 'reflechit'; videur.humeur = 'doute'; if (p) p.cible = 'repos'; },
     parler(duree) { videur.parle = duree; },
     async accepter(p, style, vip) {
+      const g = generationScene, perdu = () => g !== generationScene;
       videur.cible = 'pouce'; videur.humeur = 'content'; p.humeur = 'content';
-      await attendre(.45);
+      await attendre(.45); if (perdu()) return;
       videur.cible = 'ouvre'; porteOuverte.v = 1; pluie(vip ? 140 : 40, -.2, 2.6, .2);
       const geste = ['danse', 'saut', 'danse', 'moonwalk'][style % 4];
-      if (geste !== 'moonwalk') { p.cible = geste; await anime(.9, () => tourner(p.racine, 0, .15)); }
+      if (geste !== 'moonwalk') { p.cible = geste; await anime(.9, () => tourner(p.racine, 0, .15)); if (perdu()) return; }
       await aller(p, -.15, -.6, geste === 'moonwalk' ? 1 : 1.7, geste === 'moonwalk' ? 'moonwalk' : 'marche');
+      if (perdu()) return;
       await aller(p, 0, -2.2, 2, geste === 'moonwalk' ? 'moonwalk' : 'danse');
+      if (perdu()) return;
       retirer(p); porteOuverte.v = 0; videur.cible = 'crois'; videur.humeur = 'neutre';
     },
     async refuser(p, style) {
+      const g = generationScene, perdu = () => g !== generationScene;
       videur.cible = 'stop'; videur.humeur = 'fache'; p.humeur = 'surpris'; secousse = .35;
-      await attendre(.5);
-      videur.cible = 'doigt'; await attendre(.6); videur.cible = 'stop';
+      await attendre(.5); if (perdu()) return;
+      videur.cible = 'doigt'; await attendre(.6); if (perdu()) return; videur.cible = 'stop';
       const x = p.racine.position.x, z = p.racine.position.z;
       switch (style % 4) {
         case 0: // vol plané
           p.humeur = 'surpris'; p.cible = 'panique'; secousse = .45; lueur2(x, 1.2, z + .2);
-          await anime(1.1, k => { p.racine.position.set(x - k * 3.6, Math.sin(k * Math.PI) * 1.9, z + k * 1.2); p.racine.rotation.z = k * 9; });
+          await anime(1.1, k => { p.racine.position.set(x - k * 3.6, Math.sin(k * Math.PI) * 1.9, z + k * 1.2); p.racine.rotation.z = k * 9; }); if (perdu()) return;
           break;
         case 1: // trappe
           videur.cible = 'rire'; videur.humeur = 'content'; trappe.position.set(x, .015, z); trappe.visible = true; p.cible = 'panique';
           await attendre(.35);
           await anime(.6, k => { p.racine.position.y = -k * k * 2.6; p.racine.scale.setScalar(Math.max(.05, 1 - k * .7)); });
-          trappe.visible = false; break;
+          trappe.visible = false; if (perdu()) return; break;
         case 2: // demi-tour dépité
           videur.cible = 'non'; p.humeur = 'triste'; p.cible = 'triste';
-          await attendre(1.1); videur.cible = 'crois';
+          await attendre(1.1); if (perdu()) return; videur.cible = 'crois';
           await aller(p, -2.9, z + 1.4, 1.2, 'marche'); break;
         default: // supplie puis repart en courant
           p.humeur = 'triste'; p.cible = 'supplie'; videur.cible = 'non';
-          await attendre(1.3); videur.cible = 'facepalm';
+          await attendre(1.3); if (perdu()) return; videur.cible = 'facepalm';
           await aller(p, -3.1, z + .4, 3.6, 'panique');
       }
       retirer(p); videur.cible = 'crois'; videur.humeur = 'neutre';
@@ -395,11 +434,12 @@ export function creerScene(canvas, nomClub) {
     async demanderPreuve(p) {
       videur.cible = 'preuve'; videur.humeur = 'doute'; p.humeur = 'surpris';
       await attendre(1.6);
+      videur.cible = 'crois'; videur.humeur = 'neutre'; // pas de pose résiduelle
     },
-    emote(pose, humeur, d) { videur.cible = pose; videur.humeur = humeur; return attendre(d).then(() => { if (videur.cible === pose) { videur.cible = 'crois'; videur.humeur = 'neutre'; } }); },
+    emote(pose, humeur, d) { const g = generationScene; videur.cible = pose; videur.humeur = humeur; return attendre(d).then(() => { if (g === generationScene && videur.cible === pose) { videur.cible = 'crois'; videur.humeur = 'neutre'; } }); },
     feteGenerale(d = 5) { fete = d; },
-    get fps() { return fps; }, get ratio() { return ratio; }, videur,
-    tete() { const v = new T.Vector3(); videur.tete.localToWorld(v.set(0, .42, 0)).project(camera); const b = new T.Vector3(); videur.tete.localToWorld(b.set(0, 0, 0)).project(camera); return { haut: (1 - v.y) / 2, bas: (1 - b.y) / 2, x: (b.x + 1) / 2 }; },
+    get fps() { return fps; }, get ratio() { return ratio; }, get contextePerdu() { return contextePerdu; }, videur,
+    portes(ouvert) { porteOuverte.v = ouvert ? 1 : 0; },
     infos: () => ({ appels: rendu.info.render.calls, triangles: rendu.info.render.triangles }),
   };
   const trappe = mesh(new T.CircleGeometry(.45, 24), uni(0x000000), 0, .015, 0, scene); trappe.rotation.x = -Math.PI / 2; trappe.visible = false;
@@ -448,61 +488,65 @@ export function creerScene(canvas, nomClub) {
   }
   // Scène jouée par Marco (et le visiteur) avant le verdict
   async function gag(p, nom) {
+    const g = generationScene, perdu = () => g !== generationScene;
     const v = p.racine.position, x = v.x, z = v.z;
     switch (nom) {
-      case 'chante': videur.cible = 'micro'; p.cible = 'micro'; videur.humeur = 'content'; envol('🎵', 6, .6, 2.2, .2); envol('🎶', 5, x, 1.8, z + .2); await attendre(1.7); videur.cible = 'yeux'; videur.humeur = 'fache'; reaction('🙉'); await attendre(.7); break;
-      case 'danse': videur.cible = 'danse'; p.cible = 'danse'; videur.humeur = 'content'; envol('🎶', 7, 0, 1.8, .4, 1.2); await attendre(1.7); break;
-      case 'pantalon': tenue(p, 'pantalon'); videur.cible = 'yeux'; videur.humeur = 'surpris'; p.cible = 'supplie'; reaction('🙈'); await attendre(1.5); break;
-      case 'pyjama': tenue(p, 'pyjama'); videur.cible = 'baille'; videur.humeur = 'doute'; envol('💤', 5, x, 1.9, z + .2); reaction('🥱'); await attendre(1.6); break;
-      case 'bagarre': videur.cible = 'muscles'; videur.humeur = 'fache'; secousse = .5; reaction('💪'); p.humeur = 'surpris'; await attendre(.7); p.cible = 'panique'; envol('💥', 4, 0, 1.7, .5); await attendre(.9); break;
-      case 'arme': videur.cible = 'talkie'; videur.humeur = 'surpris'; reaction('🚨'); envol('🚨', 4, 0, 2.6, .2, 1.4); secousse = .5; p.cible = 'panique'; await attendre(1.6); break;
-      case 'insulte': videur.cible = 'muscles'; videur.humeur = 'fache'; reaction('🤬'); secousse = .45; await attendre(1.4); break;
-      case 'ivre': p.cible = 'ivre'; videur.cible = 'reflechit'; videur.humeur = 'doute'; envol('💫', 6, x, 1.8, z + .2, .4, 1.8); envol('🫧', 4, x + .2, 1.5, z + .2); reaction('🥴'); await attendre(1.8); break;
-      case 'argent': p.cible = 'donne'; envol('💸', 10, x + .2, 1.5, z + .3, 1, 1.7); videur.cible = 'reflechit'; videur.humeur = 'surpris'; reaction('🤑'); await attendre(1.1); videur.cible = 'non'; videur.humeur = 'neutre'; await attendre(.8); break;
+      case 'chante': videur.cible = 'micro'; p.cible = 'micro'; videur.humeur = 'content'; envol('🎵', 6, .6, 2.2, .2); envol('🎶', 5, x, 1.8, z + .2); await attendre(1.7); if (perdu()) return; videur.cible = 'yeux'; videur.humeur = 'fache'; reaction('🙉'); await attendre(.7); if (perdu()) return; break;
+      case 'danse': videur.cible = 'danse'; p.cible = 'danse'; videur.humeur = 'content'; envol('🎶', 7, 0, 1.8, .4, 1.2); await attendre(1.7); if (perdu()) return; break;
+      case 'pantalon': tenue(p, 'pantalon'); videur.cible = 'yeux'; videur.humeur = 'surpris'; p.cible = 'supplie'; reaction('🙈'); await attendre(1.5); if (perdu()) return; break;
+      case 'pyjama': tenue(p, 'pyjama'); videur.cible = 'baille'; videur.humeur = 'doute'; envol('💤', 5, x, 1.9, z + .2); reaction('🥱'); await attendre(1.6); if (perdu()) return; break;
+      case 'bagarre': videur.cible = 'muscles'; videur.humeur = 'fache'; secousse = .5; reaction('💪'); p.humeur = 'surpris'; await attendre(.7); if (perdu()) return; p.cible = 'panique'; envol('💥', 4, 0, 1.7, .5); await attendre(.9); if (perdu()) return; break;
+      case 'arme': videur.cible = 'talkie'; videur.humeur = 'surpris'; reaction('🚨'); envol('🚨', 4, 0, 2.6, .2, 1.4); secousse = .5; p.cible = 'panique'; await attendre(1.6); if (perdu()) return; break;
+      case 'insulte': videur.cible = 'muscles'; videur.humeur = 'fache'; reaction('🤬'); secousse = .45; await attendre(1.4); if (perdu()) return; break;
+      case 'ivre': p.cible = 'ivre'; videur.cible = 'reflechit'; videur.humeur = 'doute'; envol('💫', 6, x, 1.8, z + .2, .4, 1.8); envol('🫧', 4, x + .2, 1.5, z + .2); reaction('🥴'); await attendre(1.8); if (perdu()) return; break;
+      case 'argent': p.cible = 'donne'; envol('💸', 10, x + .2, 1.5, z + .3, 1, 1.7); videur.cible = 'reflechit'; videur.humeur = 'surpris'; reaction('🤑'); await attendre(1.1); if (perdu()) return; videur.cible = 'non'; videur.humeur = 'neutre'; await attendre(.8); if (perdu()) return; break;
       case 'animal': {
         const bete = animal(Math.random() < .35 ? 'poney' : 'chien'); bete.position.set(-2.6, 0, z + .5); bete.rotation.y = Math.PI / 2;
-        await anime(.7, k => { bete.position.x = -2.6 + k * (x + 2.6 + .5); bete.position.y = Math.abs(Math.sin(k * 16)) * .14; });
-        bete.rotation.y = .2; videur.cible = 'calin'; videur.humeur = 'content'; reaction('🥰'); envol('❤️', 6, x + .5, 1.1, z + .6); await anime(1.1, k => bete.position.y = Math.abs(Math.sin(k * 12)) * .1);
+        await anime(.7, k => { bete.position.x = -2.6 + k * (x + 2.6 + .5); if (perdu()) return; bete.position.y = Math.abs(Math.sin(k * 16)) * .14; });
+        bete.rotation.y = .2; videur.cible = 'calin'; videur.humeur = 'content'; reaction('🥰'); envol('❤️', 6, x + .5, 1.1, z + .6); await anime(1.1, k => bete.position.y = Math.abs(Math.sin(k * 12)) * .1); if (perdu()) return;
         anime(1, k => { bete.position.x = x + .5 - k * 4; bete.rotation.y = -Math.PI / 2; }).then(() => scene.remove(bete)); break; }
-      case 'dj': videur.cible = 'talkie'; videur.humeur = 'doute'; envol('📻', 2, .5, 2.3, .2, .2); await attendre(.9); envol('🎧', 4, -.2, 2.2, -.4); reaction('🤔'); await attendre(.9); break;
-      case 'titre': videur.cible = 'ouvre'; videur.humeur = 'content'; reaction('🤩'); await attendre(.8); videur.cible = 'rire'; reaction('😂'); envol('👑', 3, x, 1.9, z + .2); await attendre(1.1); break;
-      case 'compliment': videur.cible = 'muscles'; videur.humeur = 'content'; reaction('😊'); envol('✨', 8, .6, 2, .2); joues.forEach(j => j.visible = true); await attendre(1.6); joues.forEach(j => j.visible = false); break;
-      case 'mineur': videur.cible = 'donne'; videur.humeur = 'content'; { const s = emoji('🍭', .15, 1.75, .3, .45); await attendre(1.2); await anime(.4, k => s.position.set(.15 + (x - .15) * k, 1.75 - .35 * k, .3 + (z - .3) * k)); jeter(s); } p.humeur = 'triste'; p.cible = 'triste'; await attendre(.5); break;
-      case 'triste': videur.cible = 'calin'; videur.humeur = 'triste'; p.humeur = 'triste'; p.cible = 'triste'; reaction('🥹'); envol('💧', 6, x, 1.7, z + .2, .3); await attendre(.8); envol('❤️', 6, 0, 1.6, .5); await attendre(.9); break;
-      case 'anniv': videur.cible = 'danse'; videur.humeur = 'content'; p.cible = 'saut'; { const s = emoji('🎂', 0, 1.3, .9, .6); envol('🎈', 8, 0, 1.2, .5, 1.3, 2); pluie(90, -.1, 3, .4); await attendre(1.8); jeter(s); } break;
-      case 'mystere': videur.cible = 'reflechit'; videur.humeur = 'doute'; envol('❓', 6, .7, 2.4, .1); reaction('🤨'); await attendre(1.4); break;
+      case 'dj': videur.cible = 'talkie'; videur.humeur = 'doute'; envol('📻', 2, .5, 2.3, .2, .2); await attendre(.9); if (perdu()) return; envol('🎧', 4, -.2, 2.2, -.4); reaction('🤔'); await attendre(.9); if (perdu()) return; break;
+      case 'titre': videur.cible = 'ouvre'; videur.humeur = 'content'; reaction('🤩'); await attendre(.8); if (perdu()) return; videur.cible = 'rire'; reaction('😂'); envol('👑', 3, x, 1.9, z + .2); await attendre(1.1); if (perdu()) return; break;
+      case 'compliment': videur.cible = 'muscles'; videur.humeur = 'content'; reaction('😊'); envol('✨', 8, .6, 2, .2); joues.forEach(j => j.visible = true); await attendre(1.6); if (perdu()) return; joues.forEach(j => j.visible = false); break;
+      case 'mineur': videur.cible = 'donne'; videur.humeur = 'content'; { const s = emoji('🍭', .15, 1.75, .3, .45); await attendre(1.2); if (perdu()) return; await anime(.4, k => s.position.set(.15 + (x - .15) * k, 1.75 - .35 * k, .3 + (z - .3) * k)); if (perdu()) return; jeter(s); } p.humeur = 'triste'; p.cible = 'triste'; await attendre(.5); if (perdu()) return; break;
+      case 'triste': videur.cible = 'calin'; videur.humeur = 'triste'; p.humeur = 'triste'; p.cible = 'triste'; reaction('🥹'); envol('💧', 6, x, 1.7, z + .2, .3); await attendre(.8); if (perdu()) return; envol('❤️', 6, 0, 1.6, .5); await attendre(.9); if (perdu()) return; break;
+      case 'anniv': videur.cible = 'danse'; videur.humeur = 'content'; p.cible = 'saut'; { const s = emoji('🎂', 0, 1.3, .9, .6); envol('🎈', 8, 0, 1.2, .5, 1.3, 2); pluie(90, -.1, 3, .4); await attendre(1.8); if (perdu()) return; jeter(s); } break;
+      case 'mystere': videur.cible = 'reflechit'; videur.humeur = 'doute'; envol('❓', 6, .7, 2.4, .1); reaction('🤨'); await attendre(1.4); if (perdu()) return; break;
       default: return;
     }
+    videur.cible = 'crois'; videur.humeur = 'neutre'; p.cible = 'repos'; // reset après gag (E16)
   }
   // Petits tics quand personne n'attend
   function tic(genre) {
     const d = { montre: ['montre', 'doute', '⌚'], muscles: ['muscles', 'content', '💪'], baille: ['baille', 'neutre', '🥱'], danse: ['danse', 'content', '🕺'], lunettes: ['salut', 'surpris', '😎'] }[genre];
     videur.cible = d[0]; videur.humeur = d[1]; reaction(d[2], 1.8);
-    return attendre(1.9).then(() => { if (videur.cible === d[0]) { videur.cible = 'crois'; videur.humeur = 'neutre'; } });
+    const g = generationScene;
+    return attendre(1.9).then(() => { if (g === generationScene && videur.cible === d[0]) { videur.cible = 'crois'; videur.humeur = 'neutre'; } });
   }
   async function benne(p) {
+    const gen = generationScene, perdu = () => gen !== generationScene;
     videur.cible = 'stop'; videur.humeur = 'fache'; p.humeur = 'surpris'; secousse = .4;
     const g = groupe(-.78, -1.4, 1.1, scene), vert = mat(0x2f8f5b), fonce = mat(0x1d5c3a);
     mesh(boite(.85, .65, .6), vert, 0, .33, 0, g); mesh(boite(.92, .07, .66), fonce, 0, .67, 0, g);
     const couv = groupe(0, .72, -.33, g); mesh(boite(.9, .05, .66), fonce, 0, 0, .33, couv); couv.rotation.x = -1.9;
     const eti = emoji('🗑️', -.78, .4, 1.45, .35);
-    await anime(.4, k => g.position.y = -1.4 + 1.4 * k);
+    await anime(.4, k => g.position.y = -1.4 + 1.4 * k); if (perdu()) return;
     videur.cible = 'donne'; p.cible = 'panique';
     const x = p.racine.position.x, z = p.racine.position.z;
-    await anime(.9, k => { p.racine.position.set(x + (-.78 - x) * k, Math.sin(k * Math.PI) * 1.8 + k * .25, z + (1.1 - z) * k); p.racine.rotation.z = k * Math.PI * 2; });
+    await anime(.9, k => { p.racine.position.set(x + (-.78 - x) * k, Math.sin(k * Math.PI) * 1.8 + k * .25, z + (1.1 - z) * k); if (perdu()) return; p.racine.rotation.z = k * Math.PI * 2; });
     await anime(.3, k => { p.racine.position.y = .25 - k * .5; p.racine.scale.setScalar(Math.max(.05, 1 - k)); });
-    await anime(.18, k => couv.rotation.x = -1.9 * (1 - k)); secousse = .45; envol('🍌', 3, -.78, .8, 1.3); envol('💨', 3, -.78, .7, 1.3);
+    await anime(.18, k => couv.rotation.x = -1.9 * (1 - k)); if (perdu()) return; secousse = .45; envol('🍌', 3, -.78, .8, 1.3); envol('💨', 3, -.78, .7, 1.3);
     videur.cible = 'rire'; videur.humeur = 'content'; reaction('😂');
-    await attendre(.9); await anime(.35, k => g.position.y = -1.6 * k); scene.remove(g); jeter(eti);
+    await attendre(.9); if (perdu()) return; await anime(.35, k => g.position.y = -1.6 * k); if (perdu()) return; scene.remove(g); jeter(eti);
   }
   let plan = 0, planVise = 0;
   Object.assign(api, {
-    gag, tic, reaction, envol,
+    gag, tic,
     zoom(on) { planVise = on ? 1 : 0; },
     async jeter(p) { await benne(p); retirer(p); videur.cible = 'crois'; videur.humeur = 'neutre'; },
   });
 
-  let descente = .09, descenteVisee = .09;
+  const descente = .09; // scène abaissée pour laisser la place aux bandeaux
   /* ---------- Effets : marquage du visiteur, cadeaux ---------- */
   const projecteur = (() => {
     const g = new T.ConeGeometry(.55, 3.4, 18, 1, true); g.translate(0, -1.7, 0);
@@ -510,13 +554,17 @@ export function creerScene(canvas, nomClub) {
     m.position.y = 3.4; m.visible = false; scene.add(m); return m;
   })();
   const anneaux = [0, 1].map(() => { const a = new T.Mesh(new T.RingGeometry(.36, .46, 32), uni(0xffffff, { transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide })); a.rotation.x = -Math.PI / 2; a.visible = false; scene.add(a); return a; });
+  let jetonMarquage = 0, jetonDisco = 0;
   function marquer(p, genre) {
     if (!p) return;
+    const jeton = ++jetonMarquage;
     const c = { oui: 0x3ddc84, non: 0xff3355, preuve: 0xffd23f }[genre], x = p.racine.position.x, z = p.racine.position.z;
     projecteur.visible = true; projecteur.position.x = x; projecteur.position.z = z; projecteur.material.color.set(c);
-    anime(genre === 'preuve' ? 2 : 1.2, k => projecteur.material.opacity = .3 * Math.min(1, k * 8, (1 - k) * 4)).then(() => projecteur.visible = false);
+    anime(genre === 'preuve' ? 2 : 1.2, k => { if (jeton === jetonMarquage) projecteur.material.opacity = .3 * Math.min(1, k * 8, (1 - k) * 4); })
+      .then(() => { if (jeton === jetonMarquage) projecteur.visible = false; });
     anneaux.forEach((a, i) => { a.visible = true; a.material.color.set(c); a.position.set(x, .03 + i * .003, z);
-      anime(.9 + i * .35, k => { const q = Math.max(0, k * 1.3 - i * .3); a.scale.setScalar(1 + q * 2.2); a.material.opacity = Math.max(0, .9 - q); }).then(() => a.visible = false); });
+      anime(.9 + i * .35, k => { if (jeton !== jetonMarquage) return; const q = Math.max(0, k * 1.3 - i * .3); a.scale.setScalar(1 + q * 2.2); a.material.opacity = Math.max(0, .9 - q); })
+        .then(() => { if (jeton === jetonMarquage) a.visible = false; }); });
     envol({ oui: '✨', non: '❌', preuve: '❓' }[genre], genre === 'preuve' ? 6 : 4, x, 1.75, z + .25, .45, genre === 'preuve' ? 1.8 : 1.1, .3);
   }
   const bouleDisco = new T.Mesh(new T.IcosahedronGeometry(.34, 1), new T.MeshPhongMaterial({ color: 0xdfe6ff, emissive: 0x39406a, shininess: 120, flatShading: true }));
@@ -524,35 +572,62 @@ export function creerScene(canvas, nomClub) {
   const feu = (x, y) => { lueur2(x, y, .3); for (let i = 0; i < 34; i++) { const c = vit[suivant = (suivant + 1) % NC]; const a = rnd(0, 6.28), f = rnd(.8, 2.6); c.p.set(x, y, .3); c.v.set(Math.cos(a) * f, Math.sin(a) * f + 1, rnd(-.5, .5)); c.vie = rnd(.9, 1.7); } };
   function effetCadeau(niveau) {
     if (niveau === 1) { envol('🌹', 5, -.2, 1.1, .7, 1, 1.6, .34); envol('💖', 6, .6, 1.6, .2, .8, 1.6, .28); return; }
-    if (niveau === 2) { envol('🪙', 14, 0, 1, .8, 1.5, 2, .28); [[-1, 2.5], [1.1, 2.2], [0, 2.9]].forEach(([x, y], i) => attendre(i * .35).then(() => feu(x, y))); return; }
-    [0, 1, 2, 3, 4, 5, 6, 7].forEach(i => attendre(i * .5).then(() => feu(rnd(-1.3, 1.3), rnd(1.6, 3))));
+    if (niveau === 2) { const g = generationScene; envol('🪙', 14, 0, 1, .8, 1.5, 2, .28); [[-1, 2.5], [1.1, 2.2], [0, 2.9]].forEach(([x, y], i) => attendre(i * .35).then(() => { if (g === generationScene) feu(x, y); })); return; }
+    { const g = generationScene; [0, 1, 2, 3, 4, 5, 6, 7].forEach(i => attendre(i * .5).then(() => { if (g === generationScene) feu(rnd(-1.3, 1.3), rnd(1.6, 3)); })); }
     envol('👑', 6, 0, 1.2, .9, 1.5, 2.2, .4); secousse = .6;
     bouleDisco.visible = true;
-    anime(5.5, (k, t2) => { bouleDisco.position.set(-.95, 2.2 + Math.max(0, 1 - k * 7) * 1.6 + Math.max(0, k * 7 - 6) * 1.6, -.6); bouleDisco.rotation.y = t2 * 3; }).then(() => bouleDisco.visible = false);
+    const jeton = ++jetonDisco;
+    anime(5.5, (k, t2) => { if (jeton !== jetonDisco) return; bouleDisco.position.set(-.95, 2.2 + Math.max(0, 1 - k * 7) * 1.6 + Math.max(0, k * 7 - 6) * 1.6, -.6); bouleDisco.rotation.y = t2 * 3; })
+      .then(() => { if (jeton === jetonDisco) bouleDisco.visible = false; });
   }
-  Object.assign(api, { marquer, effetCadeau, abaisser(oui) { descenteVisee = oui ? .14 : .09; }, memoire: () => ({ ...rendu.info.memory, objets: scene.children.length }) });
+  Object.assign(api, { marquer, effetCadeau,
+    // Passer/Vider : toutes les animations en cours sont résolues et
+    // Marco/portes/effets reviennent au repos, sans pirater la suite.
+    annuler() {
+      generationScene++;
+      for (const x of [...taches]) { taches.delete(x); x.fin(); }
+      for (const p of acteurs) p.jeton = (p.jeton || 0) + 1;
+      videur.cible = 'crois'; videur.humeur = 'neutre'; videur.parle = 0;
+      porteOuverte.v = 0; fete = 0; secousse = 0; planVise = 0;
+      trappe.visible = false; bouleDisco.visible = false; jetonMarquage++; jetonDisco++;
+      projecteur.visible = false; anneaux.forEach(a => a.visible = false);
+    } });
 
+  let dernierW = 0, dernierH = 0, dernierRatio = 0;
   function taille() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
-    rendu.setSize(w, h, false); camera.aspect = w / h;
-    camera.setViewOffset(w, h, 0, -descente * h, w, h); // scène abaissée pour laisser la place aux bandeaux
-    camera.updateProjectionMatrix();
+    if (w !== dernierW || h !== dernierH || ratio !== dernierRatio) { // setSize seulement si changé (E26)
+      dernierW = w; dernierH = h; dernierRatio = ratio;
+      rendu.setPixelRatio(ratio);
+      rendu.setSize(w, h, false); camera.aspect = w / h;
+      camera.setViewOffset(w, h, 0, -descente * h, w, h);
+      camera.updateProjectionMatrix();
+    }
   }
   addEventListener('resize', taille); taille();
 
-  let t = 0, avant = performance.now(), fps = 60, mesure = 0, images = 0;
+  let t = 0, avant = performance.now(), fps = 60, mesure = 0, images = 0, fenetresRapides = 0;
+  document.addEventListener('visibilitychange', () => { // retour d'arrière-plan : mesure repart à zéro (E27)
+    avant = performance.now(); mesure = 0; images = 0; fenetresRapides = 0;
+  });
   function boucle(maintenant) {
     requestAnimationFrame(boucle);
     const brut = (maintenant - avant) / 1000, dt = Math.min(brut, .1); avant = maintenant; t += dt;
-    images++; mesure += brut;
-    if (mesure > 2) { // qualité adaptative
+    if (brut <= .5) { images++; mesure += brut; } // frame d'arrière-plan ignorée, pas de chute de résolution
+    if (mesure > 2) { // qualité adaptative, descente et remontée durable
       fps = images / mesure; images = 0; mesure = 0;
-      if (fps < 40 && ratio > .9) { ratio = Math.max(.9, ratio - .2); rendu.setPixelRatio(ratio); taille(); }
+      if (fps < 40 && ratio > .9) { ratio = Math.max(.9, ratio - .15); fenetresRapides = 0; taille(); }
+      else if (fps > 55 && ratio < ratioMax) {
+        if (++fenetresRapides >= 2) { ratio = Math.min(ratioMax, ratio + .1); fenetresRapides = 0; taille(); }
+      } else fenetresRapides = 0;
     }
-    for (const x of [...taches]) { x.t += dt; const k = Math.min(1, x.t / x.d); x.f(lisse(k), t); if (k >= 1) { taches.delete(x); x.fin(); } }
-    animerPerso(videur, t, dt);
-    if (Math.abs(descenteVisee - descente) > .0005) { descente += (descenteVisee - descente) * Math.min(1, dt * 8); taille(); }
-    for (const p of acteurs) animerPerso(p, t, dt);
+    for (const x of [...taches]) {
+      x.t += dt; const k = x.d > 0 ? Math.min(1, x.t / x.d) : 1;
+      try { x.f(lisse(k), t); } catch { taches.delete(x); x.fin(); continue; } // une tâche qui lève ne fige plus la scène
+      if (k >= 1) { taches.delete(x); x.fin(); }
+    }
+    try { animerPerso(videur, t, dt); } catch {}
+    for (const p of acteurs) { try { animerPerso(p, t, dt); } catch {} }
     const temps = t * 2.07; // environ 124 battements par minute
     const beat = Math.pow(1 - (temps % 1), 3);
     // au repos, Marco se balance, hoche la tête en rythme, tape du pied et surveille la rue
@@ -568,7 +643,6 @@ export function creerScene(canvas, nomClub) {
     interieur.intensity = 7 + beat * 9 + porteOuverte.v * 18;
     rose.intensity = 10 + beat * 7; cyan.intensity = 16 - beat * 6;
     haloEnseigne.material.opacity = .25 + beat * .2;
-    enseigne.material.opacity = Math.sin(t * 37) > .995 ? .45 : 1;
     feux.forEach((f, i) => { f.material.opacity = .35 + .55 * Math.abs(Math.sin(t * 3.1 + i * 1.7)); f.position.x = Math.sin(t * 1.3 + i * 2) * .75; });
     ombres.forEach((o, i) => { o.position.y = Math.abs(Math.sin(temps * Math.PI + i)) * .14; o.rotation.z = Math.sin(t * 3 + i) * .12; });
     faisceaux.forEach((f, i) => { f.rotation.z = (i ? -1 : 1) * (.25 + Math.sin(t * (fete ? 3.5 : .7) + i) * .35); f.material.opacity = fete ? .18 : .06 + beat * .03; });
@@ -590,7 +664,7 @@ export function creerScene(canvas, nomClub) {
     lunettes.position.y += ((surpris ? -.075 : 0) - lunettes.position.y) * Math.min(1, dt * 14);
     if (surpris) videur.yeux.forEach(y => y.scale.set(1.6, 1.6, 1)); else videur.yeux.forEach(y => y.scale.x = y.scale.z = 1);
     dents.visible = videur.humeur === 'content';
-    rendu.render(scene, camera);
+    if (!contextePerdu) { try { rendu.render(scene, camera); } catch {} }
   }
   requestAnimationFrame(boucle);
   return api;
