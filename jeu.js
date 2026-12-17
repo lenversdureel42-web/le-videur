@@ -1,0 +1,486 @@
+// Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
+import { creerScene } from './scene.js';
+import { chargerCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA } from './cerveau.js';
+
+const $ = id => document.getElementById(id);
+const lire = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
+const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const hasard = a => a[Math.floor(Math.random() * a.length)];
+const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+
+const MAX_FILE = 40, VISIBLES = 6, DELAI_PREUVE = 40000, REPOS = 15000;
+const cfg = Object.assign({ voix: true, sons: true, musique: false, lire: true, zoom: true, menu: true }, lire('videur_cfg', {}));
+let stats = Object.assign({ oui: 0, non: 0, benne: 0, messages: 0, cadeaux: 0, pieces: 0, ignores: 0, habitues: {} }, lire('videur_stats', {}));
+const bruts = [];
+
+const file = [];            // visiteurs en attente
+const enPreuve = new Map(); // cle -> visiteur à qui le videur a posé une question
+const vip = new Map();      // cle -> priorité offerte par un petit cadeau
+const vus = new Map();      // cle -> dernier passage
+let courant = null, pause = false, lance = false, generation = 0;
+const scene = creerScene($('scene'), 'LE PARADIS');
+
+/* ---------- Sons (synthétisés) ---------- */
+let audio = null, bruitBlanc = null;
+function ctx() {
+  audio ||= new (window.AudioContext || window.webkitAudioContext)();
+  if (audio.state === 'suspended') audio.resume();
+  return audio;
+}
+function note(f, d, type = 'sine', vol = .12, quand = 0, fin = f) {
+  const a = ctx(), t = a.currentTime + quand, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, fin), t + d);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + .02);
+}
+const son = {
+  oui: () => [523, 659, 784, 1047].forEach((f, i) => note(f, .22, 'triangle', .14, i * .08)),
+  non: () => { note(160, .35, 'sawtooth', .12, 0, 110); note(150, .45, 'square', .08, .18, 70); },
+  preuve: () => { note(392, .18, 'triangle', .12); note(494, .3, 'triangle', .12, .16, 560); },
+  arrivee: () => note(880, .07, 'sine', .06),
+  cadeau: () => [784, 988, 1175, 1568, 1976].forEach((f, i) => note(f, .3, 'sine', .11, i * .07)),
+};
+const jouer = n => { if (cfg.sons) try { son[n](); } catch {} };
+let battement = 0;
+function musique() {
+  clearInterval(battement);
+  if (!cfg.musique || !lance) return;
+  let pas = 0, prochain = ctx().currentTime + .1;
+  battement = setInterval(() => {
+    const a = ctx();
+    if (prochain < a.currentTime) prochain = a.currentTime;
+    while (prochain < a.currentTime + .3) {
+      const q = prochain - a.currentTime;
+      note(130, .2, 'sine', .16, q, 45);
+      note([55, 55, 65, 49][Math.floor(pas / 4) % 4] * 2, .18, 'triangle', .07, q + .24);
+      note(7000, .03, 'square', .012, q + .24);
+      pas++; prochain += 60 / 124;
+    }
+  }, 100);
+}
+let voixFr = null;
+const choisirVoix = () => { voixFr = speechSynthesis.getVoices().find(v => v.lang.startsWith('fr')) || null; };
+if (window.speechSynthesis) { choisirVoix(); speechSynthesis.onvoiceschanged = choisirVoix; }
+function dire(texte, vite = 1) {
+  scene.parler(Math.min(4, texte.length * .06));
+  if (!cfg.voix || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(texte.replace(/[\p{Extended_Pictographic}«»]/gu, ''));
+  u.lang = 'fr-FR'; if (voixFr) u.voice = voixFr; u.pitch = .6; u.rate = Math.min(1.6, 1.08 * vite);
+  speechSynthesis.speak(u);
+}
+
+/* ---------- Affichage ---------- */
+const passages = new Map(); // qui est déjà venu pendant ce LIVE
+const pauseMs = ms => new Promise(r => setTimeout(r, ms));
+// Sous-titres qui apparaissent mot par mot pendant que Marco parle
+let jetonTexte = 0;
+async function parler(texte, qui, classe, vite = 1) {
+  clearTimeout(minuteurBulle);
+  const jeton = ++jetonTexte, d = el('div'); if (qui) d.append(el('small', '', '@' + qui));
+  const s = el('span', classe || ''); d.append(s); $('bulle').replaceChildren(d);
+  dire(texte, vite);
+  const mots = texte.split(' ');
+  for (let i = 0; i < mots.length; i++) {
+    if (jeton !== jetonTexte) return;
+    s.textContent += (i ? ' ' : '') + mots[i];
+    await pauseMs((90 + mots[i].length * 38) / vite);
+  }
+  await pauseMs(420 / vite);
+}
+function banniere(texte, couleur) {
+  const b = $('banniere'); b.style.display = 'none'; if (!texte) return;
+  void b.offsetWidth; b.textContent = texte; b.style.color = couleur; b.style.display = 'block';
+}
+let minuteurBulle = 0;
+function bulle(texte, qui, duree = 4000) {
+  clearTimeout(minuteurBulle); jetonTexte++;
+  const d = el('div'); if (qui) d.append(el('small', '', '@' + qui)); d.append(document.createTextNode(texte));
+  $('bulle').replaceChildren(d);
+  if (duree) minuteurBulle = setTimeout(() => $('bulle').replaceChildren(), duree);
+}
+function carte(v, d) {
+  const c = $('carte');
+  if (!v) { c.style.display = 'none'; return; }
+  c.className = 'calque ' + (d || ''); c.style.display = 'block';
+  c.querySelector('b').textContent = '@' + v.nom + (v.vip ? '  ⭐ VIP' : '');
+  const ph = $('photo'); ph.style.backgroundImage = ''; ph.textContent = v.nom.slice(0, 1).toUpperCase();
+  if (v.photo) { const img = new Image(); img.referrerPolicy = 'no-referrer'; img.onload = () => { ph.style.backgroundImage = 'url(' + JSON.stringify(v.photo) + ')'; ph.textContent = ''; }; img.src = v.photo; }
+  c.querySelector('p').textContent = v.masque ? '••• message masqué •••' : '« ' + v.message + ' »';
+}
+function tampon(texte, couleur) {
+  const t = $('tampon'); t.style.display = texte ? 'block' : 'none';
+  const s = el('span', '', texte); s.style.color = couleur || '#fff'; t.replaceChildren(s);
+}
+function compteurs() {
+  $('nOui').textContent = stats.oui; $('nNon').textContent = stats.non; $('nBenne').textContent = stats.benne;
+  const top = Object.entries(stats.habitues).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  $('vip').textContent = top.length ? '🏆 ' + top.map(([n, s], i) => `${['🥇', '🥈', '🥉'][i]} ${n.slice(0, 10)} ×${s}`).join('  ') : '';
+  $('stats').textContent = `Messages : ${stats.messages} · Entrés : ${stats.oui} · Recalés : ${stats.non} · Cadeaux : ${stats.cadeaux} (${stats.pieces} pièces) · Non traités (trop de monde) : ${stats.ignores} · Images/s : ${Math.round(scene.fps)} · ${etatIA.dernier || 'IA non utilisée'} (${etatIA.appels} appels)`;
+  ecrire('videur_stats', stats);
+}
+function majAttente() {
+  const lignes = [...enPreuve.values()].slice(-2).map(v => el('div', '', `🤨 @${v.nom}, réponds dans le chat : « ${v.question} »`));
+  if (file.length) lignes.push(el('span', '', `👥 ${file.length} dans la file`));
+  $('attente').replaceChildren(...lignes);
+}
+
+/* ---------- File d'attente ---------- */
+function ranger() {
+  file.forEach((v, i) => {
+    if (i < VISIBLES) {
+      if (!v.perso) { v.perso = scene.arrivant(v.nom); v.rang = -1; }
+      if (v.rang !== i) { v.rang = i; scene.placer(v.perso, i, 1.8); }
+    } else if (v.perso) { scene.retirer(v.perso); v.perso = null; }
+  });
+  majAttente();
+}
+// filtre immédiat : une insulte ne doit jamais s'afficher, même avant le verdict
+const grossier = m => !!jugerLocal(m).masque;
+function ajouterMessage(nom, message, photo) {
+  message = String(message).replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!nom || !message || !lance) return;
+  stats.messages++;
+  const k = nom.toLowerCase();
+  const attendu = enPreuve.get(k);
+  if (attendu) { // c'est la réponse à la question du videur : prioritaire
+    enPreuve.delete(k); clearTimeout(attendu.expire);
+    const v = { ...attendu, message, avant: attendu.message, verdict: null, demande: false, reponse: true, masque: grossier(message) };
+    file.unshift(v); v.rang = -1; ranger(); return;
+  }
+  if (courant?.k === k) return;
+  const deja = file.find(v => v.k === k);
+  if (deja) { if (deja.reponse) return; if (deja.message !== message) Object.assign(deja, { message, verdict: null, demande: false, masque: grossier(message) }); return; }
+  if (!vip.has(k) && Date.now() - (vus.get(k) || 0) < REPOS) return;
+  const v = { nom: nom.slice(0, 30), k, message, vip: vip.has(k), masque: grossier(message), photo };
+  if (v.vip) { vip.delete(k); file.unshift(v); }
+  else {
+    if (file.length >= MAX_FILE) { stats.ignores++; return; }
+    file.push(v);
+  }
+  jouer('arrivee'); ranger();
+}
+
+/* ---------- Jugements (IA par petits lots, sinon local) ---------- */
+let appelEnCours = false, dernierAppel = 0;
+const cleIA = () => lire('videur_cle_ia', '');
+const local = v => habillerVerdict(v.message, jugerLocal(v.message, v.reponse ? v.question : ''), v.reponse);
+function preparer() {
+  if (appelEnCours || !cleIA() || !iaDisponible() || pause) return;
+  const lot = file.slice(0, 6).filter(v => !v.verdict && !v.demande);
+  const auVideur = courant && !courant.verdict && !courant.demande && courant.attendIA;
+  if (auVideur) lot.unshift(courant);
+  if (!lot.length) return;
+  // économiser le quota : attendre un petit groupe, sauf si quelqu'un est déjà au videur
+  const urgent = courant && !courant.verdict;
+  if (!urgent && Date.now() - dernierAppel < (lot.length >= 4 ? 7000 : 12000)) return;
+  appelEnCours = true; dernierAppel = Date.now();
+  const envoyes = lot.map(v => (v.demande = true, { message: v.message, question: v.reponse ? v.question : '', avant: v.avant, deja: passages.get(v.k) || 0 }));
+  jugerIA(envoyes, cleIA()).then(r => {
+    lot.forEach((v, i) => { if (v.message === envoyes[i].message) v.verdict = r[i] ? habillerVerdict(v.message, r[i], v.reponse) : local(v); });
+    majEtatIA();
+  }).finally(() => appelEnCours = false);
+}
+async function obtenirVerdict(v) {
+  if (v.verdict) return v.verdict;
+  v.attendIA = true;
+  if (cleIA() && iaDisponible()) {
+    const fin = Date.now() + 9500;
+    while (!v.verdict && Date.now() < fin && (iaDisponible() || v.demande)) { preparer(); await new Promise(r => setTimeout(r, 120)); }
+  }
+  return v.verdict || (v.verdict = local(v));
+}
+
+/* ---------- Déroulement ---------- */
+async function servir() {
+  if (courant || pause || !lance || !file.length) return;
+  const g = generation, v = courant = file.shift();
+  const vite = file.length > 8 ? 1.8 : file.length > 3 ? 1.3 : 1, foule = file.length > 6;
+  const perdu = () => g !== generation;
+  if (!v.perso) v.perso = scene.arrivant(v.nom);
+  ranger();
+  banniere(''); carte(v);
+  await scene.presenter(v.perso, vite);
+  if (perdu()) return;
+  preparer();
+  // Marco répète le message (le temps que la décision arrive)
+  if (cfg.lire && !foule && !v.masque && !v.reponse && v.message.length <= 70) { scene.reflechir(v.perso); await parler('« ' + v.message + ' » ?', v.nom, 'lu', vite); }
+  if (perdu()) return;
+  if (!v.verdict) { scene.reflechir(v.perso); bulle('Hmm…', null, 0); }
+  const [res] = await Promise.all([obtenirVerdict(v), scene.attendre(.4 / vite)]);
+  if (perdu()) return;
+  let d = res;
+  if (v.reponse && d.d === 'preuve') d = { ...d, d: 'non' };
+  v.masque = v.masque || d.masque;
+  if (v.vip && d.d !== 'oui' && !d.masque) d = { d: 'oui', replique: 'Un VIP ? Pour toi, je ferme les yeux. Entre !', gag: 'aucun' };
+  const fois = passages.get(v.k) || 0;
+  passages.set(v.k, fois + 1); if (passages.size > 2000) passages.clear();
+  vus.set(v.k, Date.now()); if (vus.size > 2000) vus.clear();
+  let replique = d.replique;
+  if (fois && d.source === 'local' && !v.reponse) replique = hasard(['Encore toi ?! ', 'Ah, te revoilà… ', 'Tu t’accroches, hein ? ']) + replique;
+  // La scène : gag, gros plan, réplique
+  if (d.gag && d.gag !== 'aucun' && !v.reponse && !(foule && Math.random() < .6)) await scene.gag(v.perso, d.gag);
+  if (perdu()) return;
+  if (cfg.zoom && !foule) scene.zoom(true);
+  await parler(replique + (d.d === 'preuve' ? ' ' + d.question : ''), v.nom, '', vite);
+  if (perdu()) return;
+  scene.zoom(false); carte(v, d.d);
+  if (d.d === 'preuve') {
+    jouer('preuve'); tampon('PREUVE ?', '#ffd23f');
+    await scene.demanderPreuve(v.perso); if (perdu()) return;
+    v.question = d.question; v.verdict = null; v.demande = false;
+    enPreuve.set(v.k, v);
+    v.expire = setTimeout(() => { if (enPreuve.delete(v.k)) { bulle('Trop tard pour ta preuve, ' + v.nom + ' !', null, 3000); stats.non++; compteurs(); majAttente(); } }, DELAI_PREUVE);
+    scene.retirer(v.perso); v.perso = null;
+  } else if (d.d === 'oui') {
+    stats.oui++; if (stats.habitues[v.nom] !== undefined || Object.keys(stats.habitues).length < 500) stats.habitues[v.nom] = (stats.habitues[v.nom] || 0) + 1;
+    jouer('oui'); tampon('ENTRÉ ✓', '#3ddc84'); banniere('BIENVENUE AU PARADIS !', '#3ddc84');
+    await scene.accepter(v.perso, Math.floor(Math.random() * 4), v.vip);
+  } else if (['arme', 'insulte'].includes(d.gag) || (d.masque && Math.random() < .5)) {
+    stats.benne++;
+    jouer('non'); tampon('BANNI ✕', '#ff4d66'); banniere('À LA BENNE !', '#ffb300');
+    await scene.jeter(v.perso);
+  } else {
+    stats.non++;
+    jouer('non'); tampon('RECALÉ ✕', '#ff4d66'); banniere('RENTRE CHEZ TOI !', '#ff4d66');
+    await scene.refuser(v.perso, Math.floor(Math.random() * 4));
+  }
+  if (perdu()) return;
+  compteurs(); carte(null); tampon(''); banniere(''); courant = null; ranger();
+  vus.set(v.k, Date.now());
+  minuteurBulle = setTimeout(() => $('bulle').replaceChildren(), 1500);
+  await scene.attendre(.25 / vite);
+}
+// Quand la file est vide, Marco vit sa vie et interpelle le public
+let calme = Date.now();
+setInterval(() => {
+  if (!lance || pause || courant || file.length || cadeauOccupe) { calme = Date.now(); return; }
+  if (Date.now() - calme < 9000) return;
+  calme = Date.now();
+  scene.tic(hasard(['montre', 'muscles', 'baille', 'danse', 'lunettes']));
+  if (Math.random() < .7) { const t = hasard(['Alors, personne veut entrer ?', 'Allez, invente-moi une bonne excuse.', 'Je m’ennuie… écrivez quelque chose !', 'Le premier qui me fait rire passe.', 'J’ai tout entendu dans ma vie. Surprends-moi.', 'Pas de timidité, le trottoir est froid.']); bulle(t, null, 4000); dire(t); }
+}, 1000);
+function abandonner(viderFile) {
+  generation++;
+  if (courant?.perso) scene.retirer(courant.perso);
+  courant = null; carte(null); tampon(''); banniere(''); jetonTexte++; scene.zoom(false); $('bulle').replaceChildren();
+  scene.emote('crois', 'neutre', .1);
+  if (viderFile) { for (const v of file) if (v.perso) scene.retirer(v.perso); file.length = 0; for (const v of enPreuve.values()) clearTimeout(v.expire); enPreuve.clear(); vip.clear(); }
+  ranger();
+}
+setInterval(() => { preparer(); servir(); }, 200);
+
+/* ---------- Cadeaux ---------- */
+const series = new Map();
+let fileCadeaux = [], cadeauOccupe = false;
+function cadeau(e) {
+  if (!lance) return;
+  // les séries TikTok donnent un compteur cumulé : ne compter que l'augmentation
+  let n = Math.max(1, e.repet);
+  if (e.groupe || e.type === 1) {
+    const k = e.cle + '|' + e.gid + '|' + (e.groupe || ''), avant = series.get(k);
+    const deja = avant && Date.now() - avant.t < 15000 ? avant.n : 0;
+    series.set(k, { n: e.fin ? 0 : n, t: Date.now() }); if (series.size > 500) series.clear();
+    n -= deja; if (n <= 0) return;
+  }
+  stats.cadeaux += n; stats.pieces += e.pieces * n;
+  const niveau = e.pieces >= 100 ? 3 : e.pieces >= 10 ? 2 : 1;
+  const deja = fileCadeaux.find(c => c.cle === e.cle && c.cadeau === e.cadeau);
+  if (deja) deja.n += n; else fileCadeaux.push({ ...e, n, niveau });
+  if (niveau > 1) { const q = enPreuve.get(e.cle); if (q) { clearTimeout(q.expire); enPreuve.delete(e.cle); majAttente(); } }
+  if (niveau === 1) {
+    const v = file.find(x => x.k === e.cle);
+    if (v) { v.vip = true; file.splice(file.indexOf(v), 1); file.unshift(v); v.rang = -1; ranger(); }
+    else { vip.set(e.cle, true); }
+  }
+  compteurs(); annoncer();
+}
+function annoncer() {
+  if (cadeauOccupe || !fileCadeaux.length || pause) return;
+  cadeauOccupe = true;
+  const c = fileCadeaux.shift(), quoi = (c.cadeau || 'un cadeau') + (c.n > 1 ? ' ×' + c.n : '');
+  const s = el('span', '', `🎁 @${c.nom} offre ${quoi}`); $('cadeau').replaceChildren(s); $('cadeau').style.display = 'block';
+  jouer('cadeau');
+  let phrase;
+  if (c.niveau === 3) {
+    phrase = hasard([`TOURNÉE GÉNÉRALE ! Merci ${c.nom} ! Tout le monde entre !`, `${c.nom} est le roi de la nuit ! Ouvrez les portes !`]);
+    scene.feteGenerale(8); scene.pluie(200, 0, 3.5, .5);
+    scene.emote('danse', 'content', 6);
+    const tous = file.splice(0, file.length);
+    stats.oui += tous.length;
+    tous.forEach((v, i) => { if (v.perso) { const p = v.perso; setTimeout(async () => { await scene.aller(p, -.2, -.6, 2.6, 'danse'); await scene.aller(p, 0, -2.2, 2.6, 'danse'); scene.retirer(p); }, i * 250); } });
+    ranger();
+  } else if (c.niveau === 2) {
+    phrase = hasard([`${c.nom}, tapis rouge ! Tu passes en VIP !`, `Oh ! ${c.nom} régale. Entrée VIP immédiate !`]);
+    scene.feteGenerale(3); scene.emote('salut', 'content', 2.5);
+    if (courant?.k !== c.cle && !file.some(v => v.k === c.cle)) { const v = { nom: c.nom, k: c.cle, message: c.cadeau || '🎁', vip: true, verdict: { d: 'oui', replique: 'Place au VIP ! Entre, c’est chez toi.' } }; file.unshift(v); ranger(); }
+    else { const v = file.find(x => x.k === c.cle) || courant; v.vip = true; v.verdict = { d: 'oui', replique: 'Pour un VIP comme toi ? La porte est ouverte.' }; if (v !== courant) { file.splice(file.indexOf(v), 1); file.unshift(v); v.rang = -1; ranger(); } }
+  } else {
+    phrase = hasard([`Merci ${c.nom} ! Ton prochain passage est en VIP.`, `Une petite attention ? ${c.nom}, je te retiens. VIP !`]);
+    if (!courant) scene.emote('salut', 'content', 2);
+  }
+  bulle(phrase, null, 3500); dire(phrase);
+  setTimeout(() => { $('cadeau').style.display = 'none'; cadeauOccupe = false; annoncer(); }, fileCadeaux.length > 2 ? 1700 : 3200);
+}
+
+/* ---------- Objectif de likes (la barre n'apparaît qu'au premier like reçu) ---------- */
+const PALIER = 1000;
+let likes = 0;
+function aimer(n) {
+  if (!lance) return;
+  const avant = Math.floor(likes / PALIER); likes += n;
+  $('likes').style.display = 'block';
+  $('likes').querySelector('i').style.width = (likes % PALIER) / PALIER * 100 + '%';
+  $('likes').querySelector('span').textContent = `❤️ ${likes % PALIER} / ${PALIER} → FÊTE`;
+  if (Math.floor(likes / PALIER) > avant) {
+    scene.feteGenerale(7); jouer('cadeau'); banniere('OBJECTIF LIKES : C’EST LA FÊTE !', '#ff6fb5');
+    if (!courant) scene.emote('danse', 'content', 5);
+    setTimeout(() => { if (!courant) banniere(''); }, 3500);
+  }
+}
+
+/* ---------- Connexion Euler Stream (reprise de « Trouve le mot ») ---------- */
+const nombre = v => v === undefined || v === null || v === '' || isNaN(Number(v)) ? null : Number(v);
+function extraire(paquet) {
+  if (!paquet || typeof paquet !== 'object') return [];
+  const liste = Array.isArray(paquet.messages) ? paquet.messages : [paquet], out = [];
+  for (const m of liste) {
+    if (!m) continue;
+    const type = String(m.type || m.event || ''), d = m.data || {}, u = d.user || {};
+    const chat = type === 'WebcastChatMessage' || type === 'chat', don = type === 'WebcastGiftMessage' || type === 'gift';
+    if (type === 'WebcastLikeMessage' || type === 'like') { const n = nombre(d.likeCount ?? d.count ?? d.like_count) || 1; out.push({ genre: 'like', n: Math.min(n, 1000), id: String(d.common?.msgId || d.msgId || '') || null }); continue; }
+    if (!chat && !don) continue;
+    const nom = u.uniqueId || u.displayId || u.unique_id || u.display_id || d.uniqueId || u.nickname;
+    if (typeof nom !== 'string') continue;
+    let ts = nombre(d.common?.createTime ?? d.createTime); if (ts && ts < 1e11) ts *= 1000;
+    const id = d.common?.msgId || d.msgId || m.msgId;
+    const base = { nom, cle: nom.toLowerCase(), ts: ts || null, id: id && id !== '0' ? String(id) : null };
+    if (chat) {
+      const im = u.profilePictureUrl || u.profilePicture || u.avatarThumb || u.avatar_thumb;
+      const photo = [typeof im === 'string' ? im : null, im?.url?.[0], im?.urls?.[0], im?.urlList?.[0], im?.url_list?.[0]].find(x => typeof x === 'string' && x.startsWith('https://'));
+      const texte = d.comment ?? d.content; if (typeof texte === 'string') out.push({ ...base, genre: 'chat', texte, photo }); continue;
+    }
+    const g = d.giftDetails || d.gift || d.extendedGiftInfo || {};
+    const groupe = d.groupId ?? d.group_id;
+    out.push({ ...base, genre: 'cadeau', gid: String(d.giftId ?? g.id ?? d.gift_id ?? g.giftName ?? '?'), cadeau: g.giftName || g.name || d.giftName || null,
+      pieces: nombre(g.diamondCount ?? g.diamond_count ?? d.diamondCount) || 0,
+      repet: nombre(d.repeatCount ?? d.repeat_count) || 1, fin: !!nombre(d.repeatEnd ?? d.repeat_end),
+      type: nombre(g.giftType ?? g.type ?? d.giftType), groupe: groupe && String(groupe) !== '0' ? String(groupe) : null, brut: m });
+  }
+  return out;
+}
+const ids = new Set();
+function recevoir(data) {
+  if (typeof data !== 'string') return etat('Message au format inattendu.', 'att');
+  let evts; try { evts = extraire(JSON.parse(data)); } catch { return; }
+  for (const e of evts) {
+    if (e.id) { if (ids.has(e.id)) continue; ids.add(e.id); if (ids.size > 3000) ids.delete(ids.values().next().value); }
+    if (e.genre === 'like') aimer(e.n);
+    else if (e.genre === 'cadeau') { bruts.push(e.brut); if (bruts.length > 25) bruts.shift(); cadeau(e); }
+    else ajouterMessage(e.nom, e.texte, e.photo);
+  }
+}
+let ws = null, essais = 0, minuterie = 0, voulu = false;
+function etat(t, c) { $('etat').textContent = t; $('etatP').className = 'calque ' + (c || ''); }
+function connecter() {
+  clearTimeout(minuterie);
+  const pseudo = lire('tlm_pseudo', ''), cle = lire('tlm_cle', '');
+  if (!pseudo || !cle) return etat('Saisis le pseudo et la clé.', '');
+  fermer(); voulu = true; etat('Connexion…', 'att');
+  const s = ws = new WebSocket('wss://ws.eulerstream.com?uniqueId=' + encodeURIComponent(pseudo) + '&apiKey=' + encodeURIComponent(cle));
+  s.onopen = () => etat('Connecté.', 'ok');
+  s.onmessage = e => { essais = 0; recevoir(e.data); };
+  s.onclose = e => {
+    if (s !== ws) return;
+    ws = null;
+    const fatals = { 4400: 'pseudo ou clé invalide', 4401: 'clé API refusée', 4403: 'accès refusé à ce compte' };
+    if (fatals[e.code]) { voulu = false; return etat('Arrêt : ' + fatals[e.code] + ' (code ' + e.code + ')', ''); }
+    if (!voulu) return etat('Déconnecté', '');
+    let delai = Math.min(30, 2 ** Math.min(++essais, 5));
+    if (e.code === 4404) delai = 15; if (e.code === 4429) delai = 60;
+    etat(({ 4404: 'LIVE non détecté', 4429: 'trop de connexions', 4005: 'LIVE terminé' }[e.code] || 'Coupure') + ' (code ' + e.code + ') · nouvel essai dans ' + delai + ' s', 'att');
+    minuterie = setTimeout(connecter, delai * 1000);
+  };
+}
+function fermer() { if (ws) { const s = ws; ws = null; s.close(); } }
+const reconnecter = () => { if (voulu && !ws) { essais = 0; connecter(); } };
+addEventListener('online', reconnecter);
+let verrou = null;
+async function veille() { try { if (navigator.wakeLock) verrou = await navigator.wakeLock.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { veille(); reconnecter(); if (lance) ctx(); } });
+
+/* ---------- Mode test ---------- */
+const NOMS = ['lea.mrl', 'kevin_93', 'sofiane', 'mimi_la_star', 'tonton.gerard', 'jade', 'noah.off', 'ines_dnc', 'bigboss', 'chloe', 'yanis', 'mamie_disco', 'enzo', 'sarah.k', 'dj_pantoufle', 'lucas', 'amina', 'theo_le_vrai'];
+const PHRASES = ['Je suis venu danser', 'Je viens mettre le bordel', 'Je connais le DJ', "J'ai oublié mon pantalon", 'Je suis le propriétaire', "Bonsoir monsieur, je peux entrer s'il vous plaît ?", "C'est mon anniversaire !", 'Votre costume est magnifique', "J'ai trop bu", 'Je viens avec mon poney', "J'ai 14 ans", 'Promis je ne ferai pas de bagarre', "J'ai pas d'argent", 'Je viens en claquettes chaussettes', 'La banane du mardi chante en violet', 'Mon copain m’a quitté, j’ai besoin de me changer les idées'];
+let nTest = 0, auto = 0;
+const testeur = () => hasard(NOMS) + '_' + (++nTest);
+const faux = (niveau, nom) => ({ nom, cle: nom.toLowerCase(), gid: 't' + niveau, cadeau: ['Rose', 'Couronne', 'Lion'][niveau - 1], pieces: [1, 30, 500][niveau - 1], repet: 1, fin: true, type: 2, groupe: null });
+
+/* ---------- Commandes ---------- */
+function majEtatIA() { $('etatIA').textContent = cleIA() ? (etatIA.dernier || 'Clé enregistrée') : 'Mode simplifié (sans clé)'; }
+const actions = {
+  pause() { pause = !pause; $('bPause').textContent = pause ? '⏵ Reprendre' : '⏸ Pause'; if (pause) speechSynthesis?.cancel(); else annoncer(); },
+  passer() { abandonner(false); },
+  plein() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); },
+  vider() { abandonner(true); },
+  spectateur() { $('panneau').classList.remove('ouvert'); $('roue').style.display = 'none'; },
+  fermer() { $('panneau').classList.remove('ouvert'); },
+  envoyer() { const t = $('saisie').value.trim(); if (t) { ajouterMessage(enPreuve.size ? enPreuve.values().next().value.nom : testeur(), t); $('saisie').value = ''; $('panneau').classList.remove('ouvert'); } },
+  foule() { for (let i = 0; i < 8; i++) ajouterMessage(testeur(), hasard(PHRASES)); $('panneau').classList.remove('ouvert'); },
+  auto() {
+    if (auto) { clearInterval(auto); auto = 0; }
+    else auto = setInterval(() => { const q = [...enPreuve.values()][0]; if (q && Math.random() < .5) ajouterMessage(q.nom, hasard(['Je te jure, regarde mon badge', 'Il adore la house et les frites', 'Euh… non en fait'])); else if (file.length < 5) ajouterMessage(testeur(), hasard(PHRASES)); }, 3000);
+    $('bAuto').textContent = auto ? 'Arrêter le continu' : 'Spectateurs en continu';
+  },
+  don1() { cadeau(faux(1, file[1]?.nom || testeur())); }, don2() { cadeau(faux(2, testeur())); }, don3() { cadeau(faux(3, testeur())); },
+  connecter() {
+    const p = $('pseudo').value.trim().replace(/^@/, ''), c = $('cle').value.trim();
+    if (p) ecrire('tlm_pseudo', p); if (c) ecrire('tlm_cle', c); $('cle').value = '';
+    $('cle').placeholder = lire('tlm_cle', '') ? '•••••• enregistrée' : '';
+    connecter();
+  },
+  deconnecter() { voulu = false; clearTimeout(minuterie); fermer(); etat('Déconnecté', ''); },
+  oublier() { actions.deconnecter(); try { ['tlm_cle', 'videur_cle_ia'].forEach(k => localStorage.removeItem(k)); } catch {} $('cle').placeholder = ''; $('cleIA').placeholder = ''; majEtatIA(); },
+  rapport() {
+    if (!bruts.length) return etat('Aucun cadeau reçu depuis l’ouverture de la page.', '');
+    const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(bruts, null, 1)], { type: 'application/json' })); a.download = 'rapport-cadeaux.json'; a.click();
+  },
+  async testerIA() {
+    const c = $('cleIA').value.trim(); if (c) ecrire('videur_cle_ia', c); $('cleIA').value = '';
+    if (!cleIA()) return majEtatIA();
+    $('cleIA').placeholder = '•••••• enregistrée'; $('etatIA').textContent = 'Test en cours…';
+    oublierPausesIA();
+    const [r] = await jugerIA([{ message: 'Je ne viens pas pour me battre, juste pour danser' }], cleIA());
+    $('etatIA').textContent = r ? `✅ L’IA répond : « ${r.replique} »` : '❌ ' + etatIA.dernier + '. Le mode simplifié prend le relais.';
+  },
+  oublierIA() { try { localStorage.removeItem('videur_cle_ia'); } catch {} $('cleIA').placeholder = ''; majEtatIA(); },
+  likes() { aimer(300); },
+  gags() { ['Je viens chanter', 'J’ai oublié mon pantalon', 'Je viens avec mon poney', 'Je te donne un billet', 'Votre costume est magnifique', 'Je suis le président', 'C’est mon anniversaire', 'J’ai un couteau'].forEach(t => ajouterMessage(testeur(), t)); $('panneau').classList.remove('ouvert'); },
+  raz() { likes = 0; $('likes').style.display = 'none'; passages.clear(); stats = { benne: 0, oui: 0, non: 0, messages: 0, cadeaux: 0, pieces: 0, ignores: 0, habitues: {} }; compteurs(); },
+};
+$('panneau').addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) actions[a](); });
+$('saisie').addEventListener('keydown', e => { if (e.key === 'Enter') actions.envoyer(); });
+$('roue').onclick = () => { compteurs(); $('panneau').classList.toggle('ouvert'); };
+let appui = 0;
+$('titre').addEventListener('pointerdown', () => appui = setTimeout(() => { $('roue').style.display = ''; $('panneau').classList.add('ouvert'); }, 900));
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('titre').addEventListener(ev, () => clearTimeout(appui));
+$('titre').addEventListener('contextmenu', e => e.preventDefault());
+for (const [id, k] of [['cVoix', 'voix'], ['cSons', 'sons'], ['cMusique', 'musique'], ['cLire', 'lire'], ['cZoom', 'zoom'], ['cMenu', 'menu']]) {
+  $(id).checked = cfg[k];
+  $(id).onchange = () => { cfg[k] = $(id).checked; ecrire('videur_cfg', cfg); if (k === 'musique') musique(); if (k === 'menu') majMenu(); if (k === 'voix' && !cfg.voix) speechSynthesis?.cancel(); };
+}
+const majMenu = () => $('menu').style.display = cfg.menu ? '' : 'none';
+majMenu();
+$('pseudo').value = lire('tlm_pseudo', '');
+if (lire('tlm_cle', '')) $('cle').placeholder = '•••••• enregistrée';
+if (cleIA()) $('cleIA').placeholder = '•••••• enregistrée';
+majEtatIA(); compteurs();
+
+$('lancer').onclick = () => {
+  lance = true; $('accueil').remove(); ctx(); veille(); musique();
+  bulle('Bonsoir ! Qui veut entrer ?', null, 5000); dire('Bonsoir ! Qui veut entrer ?'); scene.emote('salut', 'content', 2.5);
+  if (lire('tlm_pseudo', '') && lire('tlm_cle', '')) connecter();
+};
+chargerCerveau().then(() => { $('lancer').disabled = false; $('lancer').textContent = 'Ouvrir la boîte'; })
+  .catch(() => { $('lancer').textContent = 'Fichier mots.json introuvable'; });
+window.videur = { ajouterMessage, cadeau, recevoir, etat: () => ({ file: file.length, preuves: enPreuve.size, occupe: !!courant, stats }), scene };
