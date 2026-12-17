@@ -24,6 +24,15 @@ const REPOS_SPECTATEUR = 90000;
 
 export const normaliser = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 export const trouverMeme = message => { const t = normaliser(message); return MEMES.find(m => m.motif.test(t)) || null; };
+// Message qui ne contient QUE le déclencheur du mème (répétitions, ponctuation
+// et émojis ignorés) : ce n'est pas une demande d'entrée.
+const MOTIFS_SEULS = {
+  'sus': /^(su+s+)( su+s+)*$/,
+  'allo-doudou': /^(a+l+o+ ?d+o+u+ ?d+o+u+)( a+l+o+ ?d+o+u+ ?d+o+u+)*$/,
+  'degat': /^(dega+ts?)( dega+ts?)+$/, // le déclencheur est déjà doublé : au moins deux fois
+  'quoicoubeh': /^(quoi ?cou+ ?be+h*)( quoi ?cou+ ?be+h*)*$/,
+};
+export const memeSeul = message => { const t = normaliser(message); return MEMES.find(m => MOTIFS_SEULS[m.id].test(t)) || null; };
 
 export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut = () => {}, peutJouer = () => true, auFin = () => {}, attenteMax = 6000, reessai = 250 }) {
   const fichiers = {};               // id -> { nom du fichier, son décodé ou lecteur de secours }
@@ -67,7 +76,8 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut =
     finir(DUREE_MAX);
     if (f.tampon) {
       const a = contexte(), gain = moi.sortie = a.createGain();
-      gain.gain.value = sonActif() ? Math.min(1.6, volume()) : 0; // plafond anti-saturation gain.connect(a.destination);
+      gain.gain.value = sonActif() ? Math.min(1.6, volume()) : 0; // plafond anti-saturation
+      gain.connect(a.destination); // sans cette connexion, le mème décodé est muet
       const s = moi.source = a.createBufferSource(); s.buffer = f.tampon; s.connect(gain); s.start();
       finir(Math.min(DUREE_MAX, f.tampon.duration * 1000 + 200));
     } else {
@@ -103,12 +113,15 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut =
   function lire(pseudo, message) {
     const m = actif() ? trouverMeme(message) : null;
     if (!m) return null;
-    if (!jouable(m)) return 'sansfichier';
     const t = Date.now(), k = String(pseudo).toLowerCase();
     if (t - (dernier.get(m.id) || 0) < repos()) return 'repos';
     if (t - (spectateurs.get(k) || 0) < REPOS_SPECTATEUR) return 'repos';
     if (courant?.m === m || attente?.m === m) return 'repos';
     if (attente) return 'occupe';
+    if (!jouable(m)) { // pas de fichier : Marco réagira verbalement, anti-spam consommé quand même
+      dernier.set(m.id, t); spectateurs.set(k, t); if (spectateurs.size > 2000) spectateurs.clear();
+      return 'sansfichier';
+    }
     spectateurs.set(k, t); if (spectateurs.size > 2000) spectateurs.clear();
     if (courant) { attente = { m, limite: t + DUREE_MAX + PAUSE_ENTRE + attenteMax }; programmerAttente(); return 'attente'; }
     if (!peutJouer()) { attente = { m, limite: t + attenteMax }; programmerAttente(); return 'attente'; } // Marco parle : le mème attend

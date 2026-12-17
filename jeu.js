@@ -1,7 +1,7 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
 import { creerScene } from './scene.js?v=4';
-import { chargerCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite } from './cerveau.js?v=5';
-import { MEMES, creerMemes } from './memes.js?v=7';
+import { chargerCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite } from './cerveau.js?v=6';
+import { MEMES, creerMemes, memeSeul } from './memes.js?v=8';
 
 const $ = id => document.getElementById(id);
 const lire = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
@@ -28,7 +28,7 @@ const scene = creerScene($('scene'), 'LE PARADIS');
 
 /* ---------- Logique P1 (arbitre audio, file, annonces, diagnostic) ---------- */
 // P1-LOGIQUE-DEBUT
-const PRIO = { securite: 0, verdict: 1, cadeau: 2, rappel: 3 };
+const PRIO = { securite: 0, verdict: 1, cadeau: 2, meme: 2.5, rappel: 3 }; // réaction mème : après les cadeaux, abandonnée si un verdict arrive
 const dureeEstimee = (texte, vitesse) => Math.min(25000, Math.max(2500, texte.length / (10 * Math.max(.5, vitesse || 1)) * 1000 + 2500));
 // File de parole prioritaire : les verdicts ne se perdent pas pendant un mème,
 // les rappels sont abandonnés si l'audio est occupé, un minuteur de secours
@@ -255,6 +255,26 @@ const memes = creerMemes({
   auFin: () => arbitre.reprise(),      // phrase en attente prononcée dès la fin du mème
 });
 
+/* ---------- Réaction de Marco à un message « mème seul » ---------- */
+const REACTIONS_MEME = {
+  'sus': ['Sus ?! Je te surveille, toi.', 'Sus… tu caches quoi, exactement ?', 'Quelqu’un a dit sus ? Tout le monde reste calme.'],
+  'allo-doudou': ['Allô doudou ? Ici c’est le Paradis, pas la garderie.', 'Allô doudou… ton doudou n’est pas sur la liste.', 'Allô doudou ? Marco écoute, mais Marco ne câline pas.'],
+  'degat': ['Dégât, dégât ? Pas dans ma boîte !', 'Dégât, dégât… je surveille les verres, moi.', 'Dégât, dégât ? Le seul dégât ici, c’est ton style.'],
+  'quoicoubeh': ['Quoicoubeh ?! …Bien joué, mais ça ne fait pas entrer.', 'Quoicoubeh ! Je l’ai dit, je suis tombé dedans.', 'Quoicoubeh… ok, celle-là elle passe. Toi, on verra.'],
+};
+const ETIQUETTES_MEME = { 'sus': '👀 SUS !', 'allo-doudou': '📞 ALLÔ DOUDOU !', 'degat': '💥 DÉGÂT, DÉGÂT !', 'quoicoubeh': '🤔 QUOICOUBEH !' };
+let minuteurReaction = 0;
+function reactionMeme(m, nom) {
+  const texte = hasard(REACTIONS_MEME[m.id] || ['Je t’ai entendu !']);
+  const z = $('reactionMeme'); // réaction visible même si Marco est en plein verdict
+  z.replaceChildren(document.createTextNode(ETIQUETTES_MEME[m.id] || m.nom), el('small', '', '@' + nom));
+  z.classList.add('visible');
+  clearTimeout(minuteurReaction);
+  minuteurReaction = setTimeout(() => z.classList.remove('visible'), 3500);
+  if (!courant && !arbitre.occupe) bulle(texte, nom, 3500);
+  dire(texte, 1, true, false, PRIO.meme); // via l'arbitre : ne coupe ni verdict ni cadeau
+}
+
 /* ---------- Affichage ---------- */
 // Réduit la police jusqu'à ce que le texte tienne dans sa zone
 function ajuster(cible, zone, depart) {
@@ -348,6 +368,13 @@ function ajouterMessage(nom, message, photo) {
   message = String(message).replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!nom || !message || !lance) return;
   stats.messages++;
+  // « SUS » seul (ou autre déclencheur) : mème + réaction de Marco, pas une demande d'entrée.
+  const seul = cfg.memes && !pause && !grossier(message) ? memeSeul(message) : null;
+  if (seul) {
+    const r = memes.lire(nom, message);
+    if (r === 'joue' || r === 'attente' || r === 'sansfichier') reactionMeme(seul, nom);
+    return; // ni file, ni verdict, ni entrée ; en repos/anti-spam, pas de réaction non plus
+  }
   if (!grossier(message)) memes.lire(nom, message);
   const k = nom.toLowerCase();
   const attendu = enPreuve.get(k);
@@ -375,13 +402,13 @@ const cleIA = () => lire('videur_cle_ia', '');
 const local = v => habillerVerdict(v.message, jugerLocal(v.message, v.reponse ? v.question : ''), v.reponse);
 function preparer() {
   if (appelEnCours || !cleIA() || !iaDisponible() || pause) return;
-  const lot = file.slice(0, 6).filter(v => !v.verdict && !v.demande);
   const auVideur = courant && !courant.verdict && !courant.demande && courant.attendIA;
+  const lot = file.filter(v => !v.verdict && !v.demande).slice(0, auVideur ? 2 : 3); // lots de 3 max : moins de réponses mélangées
   if (auVideur) lot.unshift(courant);
   if (!lot.length) return;
   // économiser le quota : attendre un petit groupe, sauf si quelqu'un est déjà au videur
   const urgent = courant && !courant.verdict;
-  if (!urgent && Date.now() - dernierAppel < (lot.length >= 4 ? 7000 : 12000)) return;
+  if (!urgent && Date.now() - dernierAppel < (lot.length >= 3 ? 7000 : 12000)) return;
   appelEnCours = true; dernierAppel = Date.now();
   const envoyes = lot.map(v => (v.demande = true, { message: v.message, question: v.reponse ? v.question : '', avant: v.avant, deja: passages.get(v.k) || 0 }));
   jugerIA(envoyes, cleIA()).then(r => {
@@ -402,24 +429,33 @@ async function obtenirVerdict(v) {
 }
 
 /* ---------- Phrases de refus (ne changent jamais la décision) ---------- */
-const REFUS = [
+const REFUS_NEUTRES = [
   'Désolé mon pote, ce soir c’est pas pour toi !', 'Même pas en rêve, la porte est fermée !',
-  'Reviens avec une meilleure tenue !', 'Allez, circule, y’a rien à voir !',
-  'La sortie, c’est par là !', 'Pas ce soir, champion.', 'Ma liste est formelle : t’es pas dessus !',
-  'Même avec un mot de ta mère, c’est non.', 'Le trottoir t’a gardé une place.', 'Allez, bisous, rentre bien !',
-  'C’est complet… surtout pour toi.', 'Retente ta chance, je suis là toute la nuit.',
+  'La sortie, c’est par là !', 'Pas ce soir, champion.', 'Le trottoir t’a gardé une place.',
+  'Allez, bisous, rentre bien !', 'Retente ta chance, je suis là toute la nuit.',
 ];
-let sacRefus = [], dernierRefus = '';
-function phraseRefus() { // toutes les phrases passent avant qu'une revienne
-  if (!sacRefus.length) {
-    sacRefus = REFUS.map(p => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-    if (sacRefus.at(-1) === dernierRefus) sacRefus.unshift(sacRefus.pop());
-  }
-  return dernierRefus = sacRefus.pop();
+const REFUS_PAR_MOTIF = {
+  tenue: ['Reviens avec une meilleure tenue !', 'Reviens quand ton miroir aura dit oui.'],
+  pyjama: ['Reviens avec une meilleure tenue !', 'La boîte à dodo, c’est chez toi.'],
+  pantalon: ['Sans pantalon, sans entrée. C’est la base !'],
+  bagarre: ['Allez, circule, y’a rien à voir !', 'Ici on casse rien, à part ton élan.'],
+  ivre: ['Rentre en taxi, champion. Pas dans ma boîte.', 'Un verre d’eau et au lit !'],
+  titre: ['Ma liste est formelle : t’es pas dessus !', 'Même avec un mot de ta mère, c’est non.'],
+  dj: ['Ma liste est formelle : t’es pas dessus !'],
+  argent: ['Le videur est incorruptible. En principe.'],
+  fauche: ['La maison ne fait pas crédit…'],
+  refusjeu: ['Alors pourquoi faire la queue ? Bonne nuit.'],
+};
+let dernierRefus = '';
+function phraseRefus(motif) { // jamais une phrase qui contredit le motif du refus
+  const liste = REFUS_PAR_MOTIF[motif] || REFUS_NEUTRES;
+  let p = hasard(liste);
+  if (liste.length > 1 && p === dernierRefus) p = liste[(liste.indexOf(p) + 1) % liste.length];
+  return dernierRefus = p;
 }
 // pas de moquerie en plus sur un message de détresse ou un mineur
 const delicat = (v, d) => d.securite || d.delicat || d.gag === 'triste' || d.gag === 'mineur' || /mourir|suicid|en finir|me tuer|plus envie de vivre|d[ée]prim|triste|harcel|\b(1[0-7]|[1-9]) ans\b/i.test(v.message);
-function chute(v, d, vite) { return delicat(v, d) ? null : parler(phraseRefus(), v.nom, '', vite, true); }
+function chute(v, d, vite) { return delicat(v, d) ? null : parler(phraseRefus(d.intention || d.gag), v.nom, '', vite, true); }
 
 /* ---------- Rappels likes et abonnement (entre deux visiteurs, jamais pendant une réponse) ---------- */
 const RAPPELS = { like: 'Hésite pas à tapoter et à mettre le cœur du jour !', abo: 'Hésite pas à t’abonner, ça me ferait super plaisir !' };
@@ -445,7 +481,10 @@ function rappeler() {
 
 /* ---------- Trois derniers abonnés ---------- */
 const DUREE_ABOS = 6 * 3600000; // la liste survit à un rechargement pendant le même LIVE
-let abonnes = (lire('videur_abonnes', []) || []).filter(a => a && Date.now() - a.t < DUREE_ABOS).slice(0, 3);
+let abonnes = (lire('videur_abonnes', []) || [])
+  .filter(a => a && typeof a.nom === 'string' && a.nom && Date.now() - a.t < DUREE_ABOS)
+  .map(a => ({ nom: a.nom.slice(0, 24), k: String(a.k || a.nom).toLowerCase(), paye: !!a.paye, t: a.t }))
+  .filter((a, i, l) => l.findIndex(x => x.k === a.k) === i).slice(0, 3);
 const bilanAbos = { recus: 0, sociaux: 0, bruts: [] };
 function majAbonnes() {
   $('abonnes').replaceChildren(el('div', 'titre', 'DERNIERS ABONNÉS'), ...[0, 1, 2].map(i => {
@@ -455,9 +494,12 @@ function majAbonnes() {
   $('etatAbos').textContent = `Abonnements reçus depuis l’ouverture : ${bilanAbos.recus} · messages « sociaux » reçus : ${bilanAbos.sociaux}`;
 }
 function abonner(nom, paye, essai = false) {
-  if (!lance) return;
-  const k = nom.toLowerCase();
-  if (abonnes[0]?.k === k) return;
+  if (!lance && !essai) return; // les essais du panneau marchent aussi avant le lancement
+  const k = String(nom).toLowerCase();
+  if (abonnes[0]?.k === k) { // même personne déjà en tête : seule l'étoile payante peut s'ajouter
+    if (paye && !abonnes[0].paye) { abonnes[0].paye = true; if (!essai) { bilanAbos.recus++; ecrire('videur_abonnes', abonnes.filter(a => !a.essai)); } majAbonnes(); }
+    return;
+  }
   abonnes = [{ nom: nom.slice(0, 24), k, paye: !!paye, t: Date.now(), essai }, ...abonnes.filter(a => a.k !== k)].slice(0, 3);
   if (!essai) { bilanAbos.recus++; ecrire('videur_abonnes', abonnes.filter(a => !a.essai)); } // les essais ne sont jamais enregistrés
   majAbonnes();
@@ -635,16 +677,18 @@ function annoncer() {
   setTimeout(() => { $('cadeau').style.display = 'none'; cadeauOccupe = false; annoncer(); }, fileCadeaux.length > 2 ? 1700 : 3200);
 }
 
-/* ---------- Objectif de likes (la barre n'apparaît qu'au premier like reçu) ---------- */
+/* ---------- Objectif de likes : barre visible dès le lancement, même à zéro ---------- */
 const PALIER = 1000;
 let likes = 0;
-function aimer(n) {
-  if (!lance) return;
-  const avant = Math.floor(likes / PALIER); likes += n;
+function majLikes() {
   $('likes').style.display = 'block';
   $('likes').querySelector('i').style.width = (likes % PALIER) / PALIER * 100 + '%';
   $('likes').querySelector('span').textContent = `❤️ ${likes % PALIER} / ${PALIER} → FÊTE`;
-  if (Math.floor(likes / PALIER) > avant) {
+}
+function aimer(n) {
+  const avant = Math.floor(likes / PALIER); likes += n; // comptés même avant le lancement
+  majLikes();
+  if (lance && Math.floor(likes / PALIER) > avant) {
     scene.feteGenerale(7); jouer('cadeau'); banniere('OBJECTIF LIKES : C’EST LA FÊTE !', '#ff6fb5');
     if (!courant) scene.emote('danse', 'content', 5);
     setTimeout(() => { if (!courant) banniere(''); }, 3500);
@@ -811,7 +855,7 @@ const actions = {
   },
   stopMeme() { memes.arreter(); },
   gags() { ['Je viens chanter', 'J’ai oublié mon pantalon', 'Je viens avec mon poney', 'Je te donne un billet', 'Votre costume est magnifique', 'Je suis le président', 'C’est mon anniversaire', 'J’ai un couteau'].forEach(t => ajouterMessage(testeur(), t)); $('panneau').classList.remove('ouvert'); },
-  raz() { likes = 0; $('likes').style.display = 'none'; passages.clear(); memes.raz(); abonnes = []; ecrire('videur_abonnes', []); bilanAbos.recus = 0; majAbonnes(); stats = { benne: 0, oui: 0, non: 0, messages: 0, cadeaux: 0, pieces: 0, ignores: 0, expires: 0, annoncesPerdues: 0, habitues: {}, donateurs: {} }; classementDons = false; compteurs(); },
+  raz() { likes = 0; majLikes(); passages.clear(); memes.raz(); abonnes = []; ecrire('videur_abonnes', []); bilanAbos.recus = 0; majAbonnes(); stats = { benne: 0, oui: 0, non: 0, messages: 0, cadeaux: 0, pieces: 0, ignores: 0, expires: 0, annoncesPerdues: 0, habitues: {}, donateurs: {} }; classementDons = false; compteurs(); },
 };
 $('panneau').addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) actions[a](); });
 $('saisie').addEventListener('keydown', e => { if (e.key === 'Enter') actions.envoyer(); });
@@ -860,7 +904,7 @@ $('volumeMemes').value = cfg.memesVolume;
 $('volumeMemes').onchange = () => { cfg.memesVolume = Number($('volumeMemes').value); ecrire('videur_cfg', cfg); };
 $('rappels').value = cfg.rappels;
 $('rappels').onchange = () => { cfg.rappels = Number($('rappels').value); ecrire('videur_cfg', cfg); programmerRappels(); };
-majAbonnes();
+majAbonnes(); majLikes();
 
 /* ---------- Panneau des règles (affichage seul, le jeu continue) ---------- */
 let fermetureRegles = 0;
@@ -876,7 +920,7 @@ setInterval(() => { if (cfg.regles && lance && !pause) regles(true, 15000); }, 1
 
 addEventListener('pointerdown', () => { if (lance) ctx(); });
 $('lancer').onclick = () => {
-  pleinEcran(); lance = true; programmerRappels(); $('accueil').remove(); ctx(); veille(); musique();
+  pleinEcran(); lance = true; majLikes(); programmerRappels(); $('accueil').remove(); ctx(); veille(); musique();
   bulle('Bonsoir ! Qui veut entrer ?', null, 5000); dire('Bonsoir ! Qui veut entrer ?'); scene.emote('salut', 'content', 2.5);
   if (lire('tlm_pseudo', '') && lire('tlm_cle', '')) connecter();
 };
