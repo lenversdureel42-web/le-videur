@@ -44,7 +44,7 @@ export const trouverMeme = message => {
   // « doudou » tout seul : accepté en message seul uniquement. Dans une
   // phrase (« je viens avec mon doudou »), c'est une vraie demande, pas un mème.
   if (/^(d+o+u+d+o+u+)( d+o+u+d+o+u+)*$/.test(t)) return MEMES[1];
-  return null;
+  return memeColle(message); // répétitions collées : « husshusshuss » est un mème
 };
 // Message qui ne contient QUE le déclencheur du mème (répétitions, ponctuation,
 // émojis et petits mots de remplissage ignorés) : ce n'est pas une demande
@@ -56,7 +56,27 @@ const MOTIFS_SEULS = {
   'quoicoubeh': new RegExp(String.raw`^${NOYAUX.quoicoubeh}(?: ?${NOYAUX.quoicoubeh})*$`),
   'huss': new RegExp(String.raw`^${NOYAUX.huss}(?: ?${NOYAUX.huss}){0,4}$`), // huss répété 1 à 5 fois, collé ou non
 };
-export const memeSeul = message => { const t = normaliser(message); return MEMES.find(m => MOTIFS_SEULS[m.id].test(t)) || null; };
+// Filet explicite « collé » : le message sans aucun espace, composé uniquement
+// de répétitions du noyau (« husshusshuss », « sussus », « degatdegat »…).
+// Indépendant des motifs ci-dessus : même si un motif évolue, un mème collé
+// reste un mème seul, jamais un visiteur à juger. Ancrage total : « hussein »
+// et « suspect » ne passent pas.
+const MOTIFS_COLLES = {
+  'sus': new RegExp(String.raw`^(?:${NOYAUX.sus})+$`),
+  'allo-doudou': new RegExp(String.raw`^(?:${NOYAUX['allo-doudou']}|d+o+u+d+o+u+)+$`),
+  'degat': new RegExp(String.raw`^(?:${NOYAUX.degat})+$`),
+  'quoicoubeh': new RegExp(String.raw`^(?:${NOYAUX.quoicoubeh})+$`),
+  'huss': new RegExp(String.raw`^(?:${NOYAUX.huss})+$`),
+};
+export const memeColle = message => {
+  const t = normaliser(message).replace(/ /g, '');
+  return MEMES.find(m => MOTIFS_COLLES[m.id].test(t)) || null;
+};
+export const memeSeul = message => {
+  const t = normaliser(message);
+  return MEMES.find(m => MOTIFS_SEULS[m.id].test(t)) || memeColle(message);
+};
+export const VERSION_MEMES = 14;
 
 export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut = () => {}, peutJouer = () => true, auFin = () => {}, auBilan = () => {}, attenteMax = 6000, reessai = 250 }) {
   const fichiers = {};               // id -> { url, tampon|lecteur, duree, avertissement }

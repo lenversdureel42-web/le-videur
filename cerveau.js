@@ -25,6 +25,7 @@ const MOTS_MASQUES = new Set([
   // haineux
   'negre', 'negresse', 'negro', 'bougnoule', 'bamboula', 'youpin', 'youtre', 'tapette', 'tarlouze', 'travelo', 'gouine', 'chinetoque', 'bicot',
 ].map(canonMasque));
+export const VERSION_CERVEAU = 9;
 export function masqueRapide(message) {
   const texte = String(message || '');
   if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(texte)) return true; // e-mail

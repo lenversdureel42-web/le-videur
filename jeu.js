@@ -1,7 +1,8 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
-import { creerScene } from './scene.js?v=7';
-import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite } from './cerveau.js?v=8';
-import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=13';
+const VERSION_JEU = 17; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
+import { creerScene } from './scene.js?v=8';
+import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite } from './cerveau.js?v=9';
+import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=14';
 
 const $ = id => document.getElementById(id);
 const lire = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
@@ -688,11 +689,15 @@ async function parler(texte, qui, classe, vite = 1, enchaine = false, priorite =
   let finParole;
   const paroleFinie = new Promise(r => finParole = r);
   dire(options.question ? texte + ' ' + options.question : texte, vite, enchaine, false, priorite, { ...options, auFin: finParole });
-  const mots = texte.split(' ');
-  for (let i = 0; i < mots.length; i++) {
+  // Révélation mot à mot par tranches du texte ORIGINAL : les espaces sont
+  // ceux du message, exacts dès la première tranche, jamais reconstruits.
+  const fins = [...texte.matchAll(/\S+/g)].map(m => m.index + m[0].length);
+  if (!fins.length) fins.push(texte.length);
+  for (let i = 0; i < fins.length; i++) {
     if (jeton !== jetonTexte) { if (parlerActif === jeton) parlerActif = 0; return; }
-    s.textContent += (i ? ' ' : '') + mots[i];
-    await pauseMs((90 + mots[i].length * 38) / vite);
+    s.textContent = texte.slice(0, fins[i]);
+    const mot = texte.slice(i ? fins[i - 1] : 0, fins[i]).trim();
+    await pauseMs((90 + mot.length * 38) / vite);
   }
   s.textContent = texte; // citation finale exacte, espaces compris
   if (q) q.textContent = ' ' + options.question;
@@ -942,7 +947,7 @@ function preparer() {
   }
   const auVideur = courant && !courant.verdict && !courant.demande && courant.attendIA;
   // candidats : toute la file (pas seulement les premiers), lots de 3 max
-  const lot = file.filter(v => !v.verdict && !v.demande && !v.verdictCadeau).slice(0, auVideur ? 2 : 3);
+  const lot = file.filter(v => !v.verdict && !v.demande && !v.verdictCadeau && !(cfg.memes && !v.reponse && memeSeul(v.message))).slice(0, auVideur ? 2 : 3);
   if (auVideur) lot.unshift(courant);
   if (!lot.length) return;
   // économiser le quota : attendre un petit groupe, sauf si quelqu'un est déjà au videur
@@ -1116,7 +1121,17 @@ function armerExpirationPreuve(v, delai = DELAI_PREUVE) {
 async function servir() {
   if (courant || pause || !lance) return;
   try { purgerFile(); if (rappelEnCours || rappeler()) return; } catch { return; }
-  if (!file.length) return;
+  // Filet de sécurité : un mème seul en file (quel que soit le chemin qui
+  // l'y a mis) reçoit étiquette + danse et sort, sans verdict ni preuve.
+  for (let i = file.length - 1; i >= 0; i--) {
+    const v = file[i], m = cfg.memes && !v.reponse ? memeSeul(v.message) : null;
+    if (m && !grossier(v.message)) {
+      file.splice(i, 1);
+      if (v.perso) { try { scene.retirer(v.perso); } catch {} v.perso = null; }
+      memes.lire(v.nom, v.message); reactionMeme(m, v.nom);
+    }
+  }
+  if (!file.length) { ranger(); return; }
   const choix = choisirProchain(file, prioritairesConsecutifs);
   prioritairesConsecutifs = choix.consecutifs;
   const g = generation, v = courant = file.splice(choix.index, 1)[0];
@@ -1704,7 +1719,7 @@ function majEtatDemarrage() {
   if (!etatCerveau.sens && etatCerveau.raison) soucis.push('⚠️ Mode dégradé : ' + etatCerveau.raison + ' — le sens des phrases est désactivé, Marco juge avec les tournures connues et l’IA si une clé est saisie.');
   const texte = soucis.join(' ');
   if ($('avertissement')) $('avertissement').textContent = texte;
-  if ($('etatDemarrage')) $('etatDemarrage').textContent = texte || 'Démarrage normal : image 3D et sens des phrases actifs.';
+  if ($('etatDemarrage')) $('etatDemarrage').textContent = (texte ? texte + ' ' : 'Démarrage normal : image 3D et sens des phrases actifs. ') + '(version ' + VERSION_JEU + ')';
 }
 // enlève la barre du navigateur et la barre d'état (causes habituelles d'une bande sombre)
 function pleinEcran() {
@@ -1759,7 +1774,7 @@ const actions = {
   vider() { abandonner(true); },
   spectateur() { $('panneau').classList.remove('ouvert'); $('roue').style.display = 'none'; $('cadre').classList.add('spectateur'); pleinEcran(); },
   fermer() { $('panneau').classList.remove('ouvert'); },
-  envoyer() { if (!exigerLancement()) return; const t = $('saisie').value.trim(); if (t) { ajouterMessage(enPreuve.size ? enPreuve.values().next().value.nom : testeur(), t); $('saisie').value = ''; $('panneau').classList.remove('ouvert'); } },
+  envoyer() { if (!exigerLancement()) return; const t = $('saisie').value.trim(); if (t) { ajouterMessage(enPreuve.size && !(cfg.memes && memeSeul(t)) ? enPreuve.values().next().value.nom : testeur(), t); $('saisie').value = ''; $('panneau').classList.remove('ouvert'); } },
   foule() { if (!exigerLancement()) return; for (let i = 0; i < 8; i++) ajouterMessage(testeur(), hasard(PHRASES)); $('panneau').classList.remove('ouvert'); },
   auto() {
     if (auto) { clearInterval(auto); auto = 0; }
@@ -1892,7 +1907,16 @@ function regles(ouvrir, duree = 30000) {
   if (ouvrir) fermetureRegles = setTimeout(() => regles(false), duree);
 }
 $('comment').onclick = () => regles(!$('regles').classList.contains('ouvert'));
-$('regles').onclick = () => regles(false); // toucher le panneau (ou ✕) le ferme
+$('fermerRegles').onclick = e => { e.stopPropagation(); regles(false); };
+{ // un tap ferme, un glisser fait défiler : on compare départ et arrivée
+  let departRegles = null;
+  $('regles').addEventListener('pointerdown', e => { departRegles = [e.clientX, e.clientY]; });
+  $('regles').addEventListener('pointerup', e => {
+    if (!departRegles) return;
+    const [x, y] = departRegles; departRegles = null;
+    if (Math.hypot(e.clientX - x, e.clientY - y) < 8) regles(false);
+  });
+}
 setInterval(() => { if (cfg.regles && lance && !pause && !courant && !enPreuve.size) regles(true, 15000); }, 180000);
 
 addEventListener('pointerdown', () => { if (lance) { ctx(); memes.debloquer(); } }); // geste = déblocage audio iOS
@@ -1915,6 +1939,7 @@ chargerCerveau().then(() => {
 });
 // Diagnostic console en lecture seule (M4) : aucune fonction mutable exposée.
 window.videur = {
+  version: VERSION_JEU,
   etat: () => ({ file: file.length, preuves: enPreuve.size, occupe: !!courant, lance, pause }),
   diag: () => ({ chat: diag.chat, cadeaux: diag.cadeaux, likes: diag.likes, abonnes: diag.abonnes,
     sociaux: diag.sociaux, inconnus: diag.inconnus, perimes: diag.perimes, doublons: diag.doublons,

@@ -1,5 +1,6 @@
 // Décor 3D, personnages et animations (three.js, sans fichiers 3D externes).
 import * as T from './three.module.min.js';
+export const VERSION_SCENE = 8;
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const G = {}; // géométries partagées
