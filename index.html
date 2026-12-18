@@ -2,7 +2,11 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Le Videur">
+<link rel="apple-touch-icon" href="icone-192.png">
 <meta name="theme-color" content="#241046">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -11,8 +15,11 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{background:#241046}
-html,body{height:100%;background:radial-gradient(circle at 50% 30%,#3a1766,#170a30 70%);color:#fff;font-family:system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow:hidden;overscroll-behavior:none}
-#cadre{position:fixed;top:0;height:100vh;height:100dvh;left:50%;transform:translateX(-50%);width:min(100vw,66.7vh);width:min(100vw,66.7dvh);overflow:hidden;container-type:size;touch-action:manipulation}
+html,body{height:100%;position:fixed;inset:0;background:radial-gradient(circle at 15% 0%,#ff2d9533,transparent 45%),radial-gradient(circle at 85% 0%,#1fe0ff2e,transparent 45%),radial-gradient(circle at 50% 100%,#7c4dff40,transparent 55%),radial-gradient(circle at 50% 30%,#3a1766,#170a30 75%);color:#fff;font-family:system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow:hidden;overscroll-behavior:none}
+/* Zone sûre 9:16 centrée : sur iPhone très vertical, tout l'essentiel tient
+   dans le format du live TikTok, le décor néon remplit le haut et le bas.
+   Sur tablette 10:16 et en 9:16, le cadre remplit l'écran comme avant. */
+#cadre{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);height:min(100vh,177.78vw);height:min(100dvh,177.78dvw);width:min(100vw,66.7vh);width:min(100dvw,66.7dvh);overflow:hidden;container-type:size;touch-action:none}
 canvas{width:100%;height:100%;display:block}
 .calque{position:absolute;pointer-events:none}
 /* Interface live : bandes réservées qui ne se recouvrent pas, même sur
@@ -117,7 +124,7 @@ button{font:inherit;cursor:pointer}
 .cmd{background:#2a1a55;color:#fff;border:1px solid #7c4dff;border-radius:12px;padding:12px;font-weight:700;font-size:15px;min-height:46px}
 .cmd.fort{background:linear-gradient(90deg,#ff2d95,#7c4dff);border:0}.cmd.danger{border-color:#ff3355;color:#ff9aa9}.cmd:disabled{opacity:.5}
 #lancer{font-size:6cqw;width:80%;min-height:8cqh}
-#panneau{position:absolute;inset:auto 0 0 0;max-height:86%;max-height:86dvh;overflow-y:auto;background:#0f0826f7;border-top:2px solid #7c4dff;border-radius:18px 18px 0 0;padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));display:none;z-index:8}
+#panneau{touch-action:pan-y;position:absolute;inset:auto 0 0 0;max-height:96%;overflow-y:auto;background:#0f0826f7;border-top:2px solid #7c4dff;border-radius:18px 18px 0 0;padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));display:none;z-index:8}
 #panneau.ouvert{display:block}
 .grille{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
 details{border:1px solid #ffffff22;border-radius:12px;padding:10px;margin-bottom:8px}
@@ -313,6 +320,6 @@ setTimeout(function () {
   if (roue && panneau) roue.onclick = function () { panneau.classList.toggle('ouvert'); };
 }, 10000);
 </script>
-<script type="module" src="jeu.js?v=12"></script>
+<script type="module" src="jeu.js?v=13"></script>
 </body>
 </html>

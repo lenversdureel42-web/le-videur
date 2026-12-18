@@ -1622,9 +1622,13 @@ function majEtatDemarrage() {
 }
 // enlève la barre du navigateur et la barre d'état (causes habituelles d'une bande sombre)
 function pleinEcran() {
+  try { screen.orientation?.lock?.('portrait')?.catch(() => {}); } catch {}
   if (document.fullscreenElement || matchMedia('(display-mode: fullscreen)').matches) return;
   try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch {}
 }
+// iOS : pas de zoom pincé accidentel pendant le live (Safari ignore user-scalable)
+addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 function exigerLancement() {
   if (lance) return true;
   $('etatDemarrage').textContent = '⚠️ Ouvre d’abord la boîte (bouton « Ouvrir la boîte »), puis utilise le mode test.';
@@ -1809,7 +1813,7 @@ $('lancer').onclick = () => {
   if (lire('tlm_pseudo', '') && lire('tlm_cle', '')) connecter();
 };
 if (window.visualViewport) {
-  const ajusterPanneau = () => { $('panneau').style.maxHeight = Math.round(visualViewport.height * .92) + 'px'; };
+  const ajusterPanneau = () => { $('panneau').style.maxHeight = Math.round(Math.min(visualViewport.height * .92, $('cadre').clientHeight * .96)) + 'px'; };
   visualViewport.addEventListener('resize', ajusterPanneau); ajusterPanneau();
 }
 $('panneau').addEventListener('focusin', e => {
