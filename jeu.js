@@ -1,6 +1,6 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
-const VERSION_JEU = 17; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
-import { creerScene } from './scene.js?v=8';
+const VERSION_JEU = 18; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
+import { creerScene } from './scene.js?v=9';
 import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite } from './cerveau.js?v=9';
 import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=14';
 
@@ -611,7 +611,7 @@ function danserAvecInvite(nom, duree = 5) {
     // un peu plus à gauche, sans le pousser ni le faire disparaître.
     const [x, z] = courant ? [-1.12, .72] : [-.5, .42];
     try {
-      scene.aller(perso, x, z, 2.4, 'danse', .35)
+      scene.aller(perso, x, z, 2.4, 'danse', -.45) // trois quarts face caméra : danse lisible en partage d'écran
         .then(() => { if (danseInvite?.jeton === jeton) perso.cible = 'danse'; })
         .catch(() => {});
     } catch {}
@@ -682,24 +682,31 @@ async function parler(texte, qui, classe, vite = 1, enchaine = false, priorite =
   const s = el('span', classe || '', texte); d.append(s);
   const q = options.question ? el('span', 'question', ' ' + options.question) : null;
   if (q) d.append(q);
+  // Citation exacte : chaque mot est un bloc séparé, les espaces d'origine
+  // sont des nœuds texte entre les blocs. Le navigateur ne peut ni les
+  // écraser ni les avaler, même pendant la révélation progressive.
+  const motsBulle = [];
+  s.textContent = '';
+  for (const morceau of texte.split(/(\s+)/)) {
+    if (!morceau) continue;
+    if (/^\s+$/.test(morceau)) { s.append(document.createTextNode(morceau)); continue; }
+    const w = el('span', 'mot', morceau); w.style.visibility = 'hidden'; s.append(w); motsBulle.push([w, morceau.length]);
+  }
   $('bulle').replaceChildren(d);
-  ajuster(d, $('bulle'), 4.35); s.textContent = ''; if (q) q.textContent = '';
+  ajuster(d, $('bulle'), 4.35); if (q) q.textContent = '';
   // E17 : on attend la fin réelle de la phrase (ou son rejet/purge),
   // bornée pour ne jamais bloquer le déroulement.
   let finParole;
   const paroleFinie = new Promise(r => finParole = r);
   dire(options.question ? texte + ' ' + options.question : texte, vite, enchaine, false, priorite, { ...options, auFin: finParole });
-  // Révélation mot à mot par tranches du texte ORIGINAL : les espaces sont
-  // ceux du message, exacts dès la première tranche, jamais reconstruits.
-  const fins = [...texte.matchAll(/\S+/g)].map(m => m.index + m[0].length);
-  if (!fins.length) fins.push(texte.length);
-  for (let i = 0; i < fins.length; i++) {
+  // Révélation mot à mot : on dévoile les blocs un à un, la mise en page
+  // finale (espaces compris) est présente dès la première tranche.
+  for (const [w, longueur] of motsBulle) {
     if (jeton !== jetonTexte) { if (parlerActif === jeton) parlerActif = 0; return; }
-    s.textContent = texte.slice(0, fins[i]);
-    const mot = texte.slice(i ? fins[i - 1] : 0, fins[i]).trim();
-    await pauseMs((90 + mot.length * 38) / vite);
+    w.style.visibility = '';
+    await pauseMs((90 + longueur * 38) / vite);
   }
-  s.textContent = texte; // citation finale exacte, espaces compris
+  for (const [w] of motsBulle) w.style.visibility = ''; // citation finale exacte
   if (q) q.textContent = ' ' + options.question;
   await pauseMs(420 / vite);
   await Promise.race([paroleFinie, pauseMs(Math.min(15000, dureeEstimee(texte, cfg.voixVitesse * vite) + 2000))]);

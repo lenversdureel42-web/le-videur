@@ -118,7 +118,7 @@ export function apparence(pseudo) {
 
 /* ---------- Poses : angles cibles ---------- */
 // [épaule x, épaule z, coude x, coude z] pour bras gauche puis droit ; torse [x,y] ; tête [x,y,z] ; hanches ; genoux ; hauteur
-const BASE = { bg: [0, -.12, -.15, 0], bd: [0, .12, -.15, 0], torse: [0, 0], tete: [0, 0, 0], hg: [0, 0], hd: [0, 0], kg: 0, kd: 0, y: 0 };
+const BASE = { bg: [0, -.12, -.15, 0], bd: [0, .12, -.15, 0], torse: [0, 0], tete: [0, 0, 0], hg: [0, 0], hd: [0, 0], kg: 0, kd: 0, y: 0, bal: 0, roulis: 0 };
 const POSE_REPOS = Object.freeze({});
 const POSE_CROIS = Object.freeze({ bg: [-.55, -.02, -.95, 1.25], bd: [-.62, .02, -.85, -1.25], tete: [-.04, 0, 0] });
 const POSES = {
@@ -134,7 +134,10 @@ const POSES = {
   facepalm: () => POSES_STATIQUES.facepalm,
   rire: t => ({ bg: [-.3, -.35, -1.2, .7], bd: [-.3, .35, -1.2, -.7], torse: [-.14 + Math.sin(t * 16) * .05, 0], tete: [-.3, 0, 0] }),
   salut: t => ({ bd: [-.1, 2.5, -.4, Math.sin(t * 10) * .5], tete: [0, 0, .1] }),
-  danse: t => { const s = Math.sin(t * 7.4), c = Math.cos(t * 7.4); return { bg: [-.4 + s * .5, -1.9 - c * .3, -1.2, 0], bd: [-.4 - s * .5, 1.9 - c * .3, -1.2, 0], torse: [.05, s * .3], tete: [0, -s * .2, s * .12], hg: [-Math.max(0, s) * .5, 0], hd: [-Math.max(0, -s) * .5, 0], kg: Math.max(0, s) * .9, kd: Math.max(0, -s) * .9, y: Math.abs(c) * .09 }; },
+  // Danse franche et lisible même de dos en partage d'écran : bras levés
+  // haut (avant-bras dépliés, visibles par-dessus les épaules), grands
+  // rebonds, balancement latéral du corps entier et roulis du torse.
+  danse: t => { const s = Math.sin(t * 7.4), c = Math.cos(t * 7.4); return { bg: [-.2 + s * .35, -2.55 - c * .25, -.35, 0], bd: [-.2 - s * .35, 2.55 - c * .25, -.35, 0], torse: [.05, s * .45], tete: [0, -s * .3, s * .2], hg: [-Math.max(0, s) * .65, 0], hd: [-Math.max(0, -s) * .65, 0], kg: Math.max(0, s) * 1.1, kd: Math.max(0, -s) * 1.1, y: Math.abs(c) * .24, bal: s * .16, roulis: s * .22 }; },
   saut: t => ({ bg: [0, -2.7, -.2, 0], bd: [0, 2.7, -.2, 0], y: Math.abs(Math.sin(t * 6)) * .38, kg: .4, kd: .4, hg: [-.2, 0], hd: [-.2, 0] }),
   moonwalk: t => { const s = Math.sin(t * 7); return { hg: [s * .4, 0], hd: [-s * .4, 0], kg: Math.max(0, -s) * .8, kd: Math.max(0, s) * .8, torse: [.22, 0], bg: [.4 * s, -.5, -.9, 0], bd: [-.4 * s, .5, -.9, 0], tete: [.15, 0, 0] }; },
   triste: t => ({ tete: [.5, Math.sin(t * 2) * .12, 0], torse: [.3, 0], bg: [.1, -.05, 0, 0], bd: [.1, .05, 0, 0] }),
@@ -202,10 +205,10 @@ function animerPerso(p, t, dt) {
     else { a[n] ??= v; a[n] += (v - a[n]) * k; }
   }
   const resp = Math.sin((t + p.phase) * 2.1);
-  p.corps.position.y = a.y;
+  p.corps.position.y = a.y; p.corps.position.x = a.bal || 0;
   p.bg.e.rotation.set(a.bg[0], 0, a.bg[1] - resp * .012); p.bg.k.rotation.set(a.bg[2], 0, a.bg[3]);
   p.bd.e.rotation.set(a.bd[0], 0, a.bd[1] + resp * .012); p.bd.k.rotation.set(a.bd[2], 0, a.bd[3]);
-  p.torse.rotation.set(a.torse[0], a.torse[1], 0); p.torse.scale.y = 1 + resp * .012;
+  p.torse.rotation.set(a.torse[0], a.torse[1], a.roulis || 0); p.torse.scale.y = 1 + resp * .012;
   p.tete.rotation.set(a.tete[0], a.tete[1] + Math.sin(t * .7 + p.phase) * .06, a.tete[2]);
   p.jg.h.rotation.set(a.hg[0], 0, a.hg[1]); p.jd.h.rotation.set(a.hd[0], 0, a.hd[1]);
   p.jg.g.rotation.x = a.kg; p.jd.g.rotation.x = a.kd;
