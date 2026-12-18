@@ -1,8 +1,8 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
-const VERSION_JEU = 18; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
-import { creerScene } from './scene.js?v=9';
-import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite } from './cerveau.js?v=9';
-import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=14';
+const VERSION_JEU = 20; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
+import { creerScene } from './scene.js?v=10';
+import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=11';
+import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=15';
 
 const $ = id => document.getElementById(id);
 const lire = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
@@ -22,6 +22,9 @@ function viderEcrituresDifferees() {
 addEventListener('pagehide', viderEcrituresDifferees);
 const hasard = a => a[Math.floor(Math.random() * a.length)];
 const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+// Haine/extrémisme (v19) : un pseudo haineux n'est jamais affiché ni prononcé
+// tel quel (la clé interne, elle, reste distincte pour la file et les cadeaux).
+const nomSur = n => contenuHaineux(n) ? 'spectateur' : n;
 
 const MAX_FILE = 40, VISIBLES = 5, DELAI_PREUVE = 40000, REPOS = 15000; // VISIBLES : personnages 3D dans le champ portrait (E10/V2), le reste en bandeau EN FILE
 const EXPIRATION_FILE = 180000;   // un visiteur normal attend au plus 3 minutes
@@ -401,7 +404,7 @@ function noterChamps(liste, champs, max = 24) {
 const doitReconnecterZombie = ({ voulu, connecte, lance, dernier, maintenant, seuil = SEUIL_ZOMBIE }) =>
   !!(voulu && connecte && lance && dernier && maintenant - dernier > seuil);
 // Taux de périmés sur une fenêtre d'une minute : s'il explose, l'horloge
-// de la tablette est probablement décalée (alerte panneau).
+// de l’appareil est probablement décalée (alerte panneau).
 function noterFenetrePerimes(fenetre, perime, maintenant) {
   if (!fenetre.debut || maintenant - fenetre.debut > 60000) {
     fenetre.debut = maintenant; fenetre.total = 0; fenetre.perimes = 0;
@@ -481,7 +484,7 @@ function musique() {
     }
   }, 100);
 }
-/* ---------- Voix de Marco (synthèse vocale de la tablette) ---------- */
+/* ---------- Voix de Marco (synthèse vocale de l’appareil) ---------- */
 const bornerVoix = (v, min, max, defaut) => { if (v === null || v === undefined || v === '') return defaut; v = Number(v); return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : defaut; };
 cfg.voixChoisie = typeof cfg.voixChoisie === 'string' ? cfg.voixChoisie : '';
 cfg.voixHauteur = bornerVoix(cfg.voixHauteur, .3, 1.2, .6);
@@ -525,8 +528,8 @@ function majListeVoix() {
   etat.textContent = !disponible
     ? 'Synthèse vocale non disponible sur cet appareil : Marco restera silencieux, le jeu continue.'
     : !voixDisponibles.length
-      ? 'Aucune voix française trouvée sur la tablette pour le moment. Marco utilisera la voix par défaut de l’appareil si elle existe.'
-      : voixDisponibles.length + ' voix française' + (voixDisponibles.length > 1 ? 's' : '') + ' trouvée' + (voixDisponibles.length > 1 ? 's' : '') + ' sur la tablette. Essaie-les avec le bouton Tester la voix.';
+      ? 'Aucune voix française trouvée sur l’appareil pour le moment. Marco utilisera la voix par défaut de l’appareil si elle existe.'
+      : voixDisponibles.length + ' voix française' + (voixDisponibles.length > 1 ? 's' : '') + ' trouvée' + (voixDisponibles.length > 1 ? 's' : '') + ' sur l’appareil. Essaie-les avec le bouton Tester la voix.';
 }
 function choisirVoix() {
   if (!window.speechSynthesis) { voixFr = null; voixDisponibles = []; majListeVoix(); return; }
@@ -542,7 +545,7 @@ const arbitre = creerArbitreAudio({
   annulerPrononciation: () => window.speechSynthesis?.cancel(),
   prononcer(item, finir) {
     scene.parler(Math.min(4, item.texte.length * .06));
-    const u = new SpeechSynthesisUtterance(item.texte.replace(/[\p{Extended_Pictographic}«»]/gu, ''));
+    const u = new SpeechSynthesisUtterance((contenuHaineux(item.texte) ? REPLIQUE_HAINE : item.texte).replace(/[\p{Extended_Pictographic}«»]/gu, ''));
     u.lang = voixFr?.lang || 'fr-FR'; if (voixFr) u.voice = voixFr;
     u.pitch = cfg.voixHauteur; u.rate = item.vitesseEffective;
     u.onend = finir; u.onerror = finir;
@@ -550,6 +553,7 @@ const arbitre = creerArbitreAudio({
   },
 });
 function dire(texte, vite = 1, enchaine = false, force = false, priorite = PRIO.verdict, options = {}) {
+  if (contenuHaineux(texte)) texte = REPLIQUE_HAINE; // jamais lu à voix haute
   if (pause) { if (options.auFin) options.auFin(); return false; } // gel : Marco ne parle pas en pause
   if (!window.speechSynthesis || (!force && !cfg.voix)) { if (options.auFin) options.auFin(); return false; }
   return arbitre.dire({ texte, vite, enchaine, force, priorite,
@@ -593,7 +597,7 @@ function arreterDanseInvite() {
   const d = danseInvite; danseInvite = null; retirerInviteDanse(d);
 }
 function danserAvecInvite(nom, duree = 5) {
-  if (!lance || pause || !nom) return false;
+  if (!lance || pause || !nom || contenuHaineux(nom)) return false;
   const k = String(nom).toLowerCase();
   if (estSecuriteRecente(k)) return false;
   const concerne = presence(k);
@@ -648,7 +652,9 @@ function danserFete(duree = 5) {
 // doit jamais passer sans rien à l'écran. La phrase parlée est limitée à une
 // toutes les 8 s pour ne pas noyer les verdicts sous le spam de mèmes.
 function reactionMeme(m, nom, parler = true, danser = true) {
-  const texte = hasard(REACTIONS_MEME[m.id] || ['Je t’ai entendu !']);
+  if (contenuHaineux(nom)) danser = false;
+  nom = nomSur(nom);
+  const texte = Math.random() < .34 ? phraseMarco('meme', nom) : hasard(REACTIONS_MEME[m.id] || ['Je t’ai entendu !']);
   const z = $('reactionMeme'); // réaction visible même si Marco est en plein verdict
   z.replaceChildren(document.createTextNode(ETIQUETTES_MEME[m.id] || m.nom), el('small', '', '@' + nom));
   z.classList.remove('visible'); void z.offsetWidth; // relance l'animation d'apparition
@@ -673,10 +679,13 @@ function ajuster(cible, zone, depart, plancher = 1.9) {
   if (t < plancher) cible.style.fontSize = plancher + 'cqw';
 }
 const passages = new Map(); // qui est déjà venu pendant ce LIVE
+const dernierVerdict = new Map(); // k -> 'oui'|'non'|'preuve' (retour de recalé / habitué)
 const pauseMs = ms => new Promise(r => setTimeout(r, ms));
 // Sous-titres qui apparaissent mot par mot pendant que Marco parle
 let jetonTexte = 0, parlerActif = 0, bulleEnAttente = null, jetonBanniere = 0, minuteurBanniere = 0;
 async function parler(texte, qui, classe, vite = 1, enchaine = false, priorite = PRIO.verdict, options = {}) {
+  if (contenuHaineux(texte) || contenuHaineux(options.question)) { texte = REPLIQUE_HAINE; options = { ...options, question: '' }; }
+  qui = qui ? nomSur(qui) : qui;
   clearTimeout(minuteurBulle);
   const jeton = parlerActif = ++jetonTexte, d = el('div'); if (qui) d.append(el('small', '', '@' + qui));
   const s = el('span', classe || '', texte); d.append(s);
@@ -716,6 +725,7 @@ async function parler(texte, qui, classe, vite = 1, enchaine = false, priorite =
   }
 }
 function banniere(texte, couleur) {
+  if (contenuHaineux(texte)) texte = '';
   const b = $('banniere'), jeton = ++jetonBanniere;
   clearTimeout(minuteurBanniere);
   b.style.display = 'none'; if (!texte) return jeton;
@@ -736,6 +746,8 @@ function banniere(texte, couleur) {
 let minuteurBulle = 0;
 carte.jetonPhoto = 0; // A4 : jeton anti-photo périmée
 function bulle(texte, qui, duree = 4000, secondaire = false) {
+  if (contenuHaineux(texte)) texte = REPLIQUE_HAINE;
+  qui = qui ? nomSur(qui) : qui;
   // E17 : une bulle secondaire (cadeau, réaction) n'invalide pas les
   // sous-titres d'un verdict en cours ; elle s'affiche juste après.
   if (secondaire && parlerActif) { bulleEnAttente = { texte, qui, duree }; return; }
@@ -749,20 +761,21 @@ function carte(v, d, attente) {
   $('consigne').style.display = v ? 'none' : '';
   if (!v) { c.style.display = 'none'; return; }
   c.className = 'calque ' + (d || ''); c.style.display = 'block'; c.style.visibility = '';
-  c.querySelector('b').textContent = (stats.donateurs[v.k || v.nom.toLowerCase()] ? '💎 ' : '') + '@' + v.nom + (v.vip ? '  ⭐ VIP' : '');
+  c.querySelector('b').textContent = (stats.donateurs[v.k || v.nom.toLowerCase()] ? '💎 ' : '') + '@' + nomSur(v.nom) + (v.vip && !contenuHaineux(v.message) && !contenuHaineux(v.avant) ? '  ⭐ VIP' : '');
   const ph = $('photo'), jetonPhoto = ++carte.jetonPhoto;
-  ph.style.backgroundImage = ''; ph.textContent = premierGrapheme(v.nom).toUpperCase();
+  ph.style.backgroundImage = ''; ph.textContent = premierGrapheme(nomSur(v.nom)).toUpperCase();
   if (v.photo) {
     const img = new Image(); img.referrerPolicy = 'no-referrer';
     img.onload = () => { if (jetonPhoto === carte.jetonPhoto) { ph.style.backgroundImage = 'url(' + JSON.stringify(v.photo) + ')'; ph.textContent = ''; } };
-    img.onerror = () => { if (jetonPhoto === carte.jetonPhoto) { ph.style.backgroundImage = ''; ph.textContent = premierGrapheme(v.nom).toUpperCase(); } };
+    img.onerror = () => { if (jetonPhoto === carte.jetonPhoto) { ph.style.backgroundImage = ''; ph.textContent = premierGrapheme(nomSur(v.nom)).toUpperCase(); } };
     img.src = v.photo;
   }
-  const p = c.querySelector('p'); p.textContent = v.masque ? '••• message masqué •••' : attente ? '••• message reçu •••' : '« ' + v.message + ' »';
+  const p = c.querySelector('p'); p.textContent = v.masque || contenuHaineux(v.message) ? '••• message masqué •••' : attente ? '••• message reçu •••' : '« ' + v.message + ' »';
   const depart = p.textContent.length > 90 ? 2.8 : p.textContent.length > 60 ? 3.35 : 4.25;
   for (let t = depart; t >= 2; t -= .25) { p.style.fontSize = t + 'cqw'; if (c.scrollHeight <= c.clientHeight) break; }
 }
 function tampon(texte, couleur) {
+  if (contenuHaineux(texte)) texte = '';
   if (texte && $('regles').classList.contains('ouvert')) regles(false);
   const t = $('tampon'); t.style.display = texte ? 'flex' : 'none';
   const s = el('span', '', texte); s.style.color = couleur || '#fff'; t.replaceChildren(s);
@@ -781,7 +794,7 @@ function compteurs() {
   const dons = classementDons && Object.keys(stats.donateurs).length > 0;
   const noms = dons ? stats.donateursNoms : stats.habituesNoms;
   const top = Object.entries(dons ? stats.donateurs : stats.habitues).sort((a, b) => b[1] - a[1]).slice(0, 3)
-    .map(([cle, n]) => [noms?.[cle] || cle, n]);
+    .map(([cle, n]) => [nomSur(noms?.[cle] || cle), n]);
   const signature = JSON.stringify([stats.oui, stats.non, stats.benne, stats.messages, stats.cadeaux,
     stats.pieces, stats.ignores, stats.expires, stats.annoncesPerdues, dons, top]);
   if (signature !== signatureCompteurs) {
@@ -804,7 +817,7 @@ function majAttente() {
   // E15 : toutes les questions de preuve en cours sont affichées (3 max,
   // les suivantes comptées), plus une seule au hasard.
   const preuves = [...enPreuve.values()];
-  const lignes = preuves.slice(0, 3).map(v => el('div', '', `🤨 @${court(v.nom, 12)}, réponds dans le chat : « ${v.question} »`));
+  const lignes = preuves.slice(0, 3).map(v => el('div', '', `🤨 @${court(nomSur(v.nom), 12)}, réponds dans le chat : « ${contenuHaineux(v.question) ? 'pourquoi tu veux entrer ?' : v.question} »`));
   if (preuves.length > 3) lignes.push(el('div', '', `… et ${preuves.length - 3} autre(s) preuve(s) en attente`));
   $('nFile').textContent = file.length;
   $('cadre').classList?.toggle('preuves-actives', preuves.length > 0);
@@ -813,14 +826,15 @@ function majAttente() {
     for (let t = lignes.length > 2 ? 2.6 : lignes.length > 1 ? 3 : 3.6; t >= 1.7; t -= .25) { q.style.fontSize = t + 'cqw'; if (q.scrollHeight <= q.clientHeight + 1) break; }
 }
 
-let classementDons = false, bandeClassement = false;
-// V4 : menu cadeaux et classements alternent dans la même bande (8 s),
-// le haut respire sans perdre d'information.
-function majBande() { $('cadre').classList.toggle('bande-classement', !cfg.menu || bandeClassement); }
+let classementDons = false;
+// V20 (proposition 3) : le panneau CADEAUX est permanent en bas à droite,
+// aucun réglage ne le masque. Le classement a sa propre bande à droite et
+// alterne entrées/cadeaux toutes les 8 s ; le réglage cMenu ne peut masquer
+// que ce classement, jamais les informations des dons.
+function majBande() { $('cadre').classList.toggle('sans-classement', !cfg.menu); }
 setInterval(() => {
-  bandeClassement = !bandeClassement;
   if (Object.keys(stats.donateurs).length) classementDons = !classementDons;
-  majBande(); compteurs();
+  compteurs();
 }, 8000);
 function eclair(couleur) {
   const f = $('flash'); f.classList.remove('on'); void f.offsetWidth;
@@ -833,7 +847,7 @@ function ranger() {
   if (trancheEuler) { domEulerEnAttente = true; return; }
   const auDela = file.slice(VISIBLES);
   const texteEnfile = auDela.length
-    ? `EN FILE +${auDela.length} : ` + auDela.slice(0, 6).map(v => '@' + court(v.nom, 12)).join('  ') + (auDela.length > 6 ? ' …' : '')
+    ? `EN FILE +${auDela.length} : ` + auDela.slice(0, 6).map(v => '@' + court(nomSur(v.nom), 12)).join('  ') + (auDela.length > 6 ? ' …' : '')
     : '';
   if (texteEnfile !== signatureEnfile) {
     signatureEnfile = texteEnfile;
@@ -844,7 +858,7 @@ function ranger() {
     if (danseInvite?.temporaire && danseInvite.k === v.k) return; // il danse devant Marco, pas de doublon en file
     try {
       if (i < VISIBLES) {
-        if (!v.perso) { v.perso = scene.arrivant(v.nom); v.rang = -1; }
+        if (!v.perso) { v.perso = scene.arrivant(nomSur(v.nom)); v.rang = -1; }
         if (v.rang !== i) { v.rang = i; scene.placer(v.perso, i, 1.8); }
       } else if (v.perso) { scene.retirer(v.perso); v.perso = null; }
     } catch { /* scène en erreur : le visiteur reste en file, sans personnage */ }
@@ -855,9 +869,10 @@ function ranger() {
 // Un seul jugement local par message accepté (E28) : masque + cas grave.
 const grossier = m => analyserMessage(m).masque;
 function analyserMessage(m) {
+  const haine = contenuHaineux(m); // pré-contrôle avant affichage, voix, Groq, mème, danse
   const local = jugerLocal(m);
-  const masque = masqueRapide(m) || !!local.masque;
-  const grave = !!verdictSecurite(m) ||
+  const masque = haine || masqueRapide(m) || !!local.masque;
+  const grave = haine || !!verdictSecurite(m) ||
     ['danger', 'bagarre', 'ivre', 'mineur', 'detresse'].includes(local.intention);
   const sensible = grave || masque ||
     ['danger', 'mineur', 'insulte', 'bagarre', 'ivre', 'detresse'].includes(local.intention);
@@ -876,6 +891,7 @@ function ajouterMessage(nom, message, photo) {
   message = Array.from(String(message).replace(/\s+/g, ' ').trim()).slice(0, 120).join('');
   if (!nom || !message || !lance) return;
   const k = nom.toLowerCase();
+  nom = nomSur(nom); // affichage/voix/étiquette 3D : jamais le pseudo haineux
   // « SUS » seul (ou autre déclencheur) : mème + réaction de Marco, pas une demande d'entrée.
   // Le motif mème (bon marché) d'abord, le filtre complet seulement si candidat.
   const candidat = cfg.memes ? memeSeul(message) : null;
@@ -940,8 +956,9 @@ function ajouterMessage(nom, message, photo) {
 /* ---------- Jugements (IA par petits lots, sinon local) ---------- */
 let appelEnCours = false, dernierAppel = 0;
 const cleIA = () => lire('videur_cle_ia', '');
-const local = v => habillerVerdict(v.message, jugerLocal(v.message, v.reponse ? v.question : ''), v.reponse);
-const messageSensible = v => !!verdictSecurite(v.message) || masqueRapide(v.message) ||
+const local = v => contenuHaineux(v.avant) ? verdictSecurite(v.avant) : habillerVerdict(v.message, jugerLocal(v.message, v.reponse ? v.question : ''), v.reponse);
+const messageSensible = v => contenuHaineux(v.message) || contenuHaineux(v.avant) ||
+  !!verdictSecurite(v.message) || masqueRapide(v.message) ||
   casSecurite(v.message, v.verdict) || (!!v.avant && casSecurite(v.avant, null));
 function preparer() {
   if (appelEnCours || !cleIA() || !iaDisponible() || pause) return;
@@ -951,6 +968,13 @@ function preparer() {
     if (v.verdict || v.verdictCadeau) continue;
     if (v._sensiblePour !== v.message) { v._sensiblePour = v.message; v._sensible = messageSensible(v); }
     if (v._sensible) { v.verdict = local(v); v.demande = false; noterSecurite(v.k); }
+  }
+  // v20 : la banque locale (656 phrases) répond tout de suite aux messages
+  // simples ; Groq est réservé aux messages riches en détail, aux réponses
+  // de preuve et aux cas bizarres, là où le personnalisé apporte vraiment.
+  for (const v of [...file, ...(courant ? [courant] : [])]) {
+    if (v.verdict || v.verdictCadeau || v.demande || v._sensible) continue;
+    if (!meriteIA(v)) { v.verdict = local(v); v.demande = false; }
   }
   const auVideur = courant && !courant.verdict && !courant.demande && courant.attendIA;
   // candidats : toute la file (pas seulement les premiers), lots de 3 max
@@ -975,11 +999,22 @@ function preparer() {
     majEtatIA();
   }).finally(() => appelEnCours = false);
 }
+// Un message mérite Groq s'il contient un détail à reprendre : réponse de
+// preuve, phrase longue/riche, ou intention locale incertaine (bizarre).
+// Sinon la banque locale répond immédiatement, sans attente ni quota.
+function meriteIA(v) {
+  if (v.reponse) return true;
+  const m = String(v.message || '').trim();
+  const mots = m.split(/\s+/).filter(Boolean).length;
+  if (mots >= 6 || m.length >= 42) return true;
+  try { return jugerLocal(m).intention === 'bizarre'; } catch { return false; }
+}
 async function obtenirVerdict(v) {
-  const garde = verdictSecurite(v.message); // détresse / mineur : avant tout cache
+  const garde = verdictSecurite(v.message) || (contenuHaineux(v.avant) ? verdictSecurite(v.avant) : null); // détresse / mineur / haine : avant tout cache
   if (garde) { noterSecurite(v.k); return v.verdict = garde; }
   if (v.verdict) return v.verdict;
   if (messageSensible(v)) { noterSecurite(v.k); return v.verdict = local(v); }
+  if (!meriteIA(v)) return v.verdict = local(v); // banque locale immédiate
   v.attendIA = true;
   if (cleIA() && iaDisponible()) {
     const fin = Date.now() + 9500;
@@ -1034,7 +1069,7 @@ function rappeler() {
   const quoi = decision.quoi;
   rappelEnCours = true; echeances[quoi] = decision.echeance; dernierRappel = t;
   if (!courant) scene.emote('salut', 'content', 2.5);
-  parler(RAPPELS[quoi], null, '', 1, false, PRIO.rappel).then(() => pauseMs(1200)).finally(() => {
+  parler(phraseMarco(quoi === 'like' ? 'rappelLikes' : 'rappelAbonnes'), null, '', 1, false, PRIO.rappel).then(() => pauseMs(1200)).finally(() => {
     rappelEnCours = false; dernierRappel = Date.now();
     clearTimeout(minuteurBulle);
     minuteurBulle = setTimeout(() => $('bulle').replaceChildren(), 1500);
@@ -1077,7 +1112,7 @@ function majAbonnes() {
   $('abonnes').replaceChildren(el('div', 'titre', 'DERNIERS ABONNÉS'), ...[0, 1, 2].map(i => {
     const a = lignes[i];
     const nouveau = i === 0 && a && a.k === dernierAboK && Date.now() - dernierAboA < 1500;
-    return el('div', a ? 'nom' + (nouveau ? ' nouveau' : '') : 'nom vide', a ? (a.paye ? '⭐ ' : '') + a.nom : i ? '·' : 'et toi ? 😉');
+    return el('div', a ? 'nom' + (nouveau ? ' nouveau' : '') : 'nom vide', a ? (a.paye ? '⭐ ' : '') + nomSur(a.nom) : i ? '·' : 'et toi ? 😉');
   }));
   $('etatAbos').textContent = `Abonnements reçus depuis l’ouverture de la page : ${bilanAbos.recus} · messages « sociaux » reçus : ${bilanAbos.sociaux}`;
 }
@@ -1092,11 +1127,12 @@ function abonner(nom, paye, essai = false) {
   }
   // Enregistrés même avant « Ouvrir la boîte » : l'affichage suit.
   const k = nom.toLowerCase(), existant = abonnes.find(a => a.k === k);
-  const entree = { nom, k, paye: !!(paye || existant?.paye), t: Date.now() };
+  const entree = { nom: nomSur(nom), k, paye: !!(paye || existant?.paye), t: Date.now() };
   abonnes = [entree, ...abonnes.filter(a => a.k !== k)].slice(0, 3); // doublon : tête, étoile, horodatage à jour
   bilanAbos.recus++; dernierAboK = k; dernierAboA = Date.now();
   (typeof ecrireDiffere === 'function' ? ecrireDiffere : ecrire)('videur_abonnes', abonnes);
   majAbonnes();
+  if (lance && !pause && !contenuHaineux(nom)) dire(phraseMarco('bienvenueAbonne', nomSur(nom)), 1, false, false, PRIO.rappel);
 }
 
 /* ---------- Déroulement ---------- */
@@ -1163,14 +1199,17 @@ async function servir() {
   v.masque = v.masque || d.masque;
   if (d.securite || d.masque || casSecurite(v.message, d) || casSecurite(v.avant, null)) noterSecurite(v.k);
   // un cadeau ne force jamais l'entrée sur un cas de sécurité (mineur, arme, bagarre, ivre, insulte, masqué)
-  if (v.vip && !v._verdictDit && d.d !== 'oui' && !d.masque && !casSecurite(v.message, d) && !casSecurite(v.avant, null)) d = { d: 'oui', replique: 'Un VIP ? Pour toi, je ferme les yeux. Entre !', gag: 'aucun' };
+  if (v.vip && !v._verdictDit && d.d !== 'oui' && !d.masque && !contenuHaineux(v.message) && !contenuHaineux(v.avant) && !casSecurite(v.message, d) && !casSecurite(v.avant, null)) d = { d: 'oui', replique: 'Un VIP ? Pour toi, je ferme les yeux. Entre !', gag: 'aucun' };
   carte(v); // verdict connu : le texte ne s'affiche que s'il n'est pas masqué
   // Marco répète le message, seulement après le verdict de masquage
-  if (cfg.lire && !foule && !v.masque && !v.reponse && v.message.length <= 70) { scene.reflechir(v.perso); await parler('« ' + v.message + ' » ?', v.nom, 'lu', vite, false, PRIO.verdict, { visiteur: v.k }); }
+  if (cfg.lire && !foule && !v.masque && !contenuHaineux(v.message) && !v.reponse && v.message.length <= 70) { scene.reflechir(v.perso); await parler('« ' + v.message + ' » ?', v.nom, 'lu', vite, false, PRIO.verdict, { visiteur: v.k }); }
   if (perdu()) return;
   await attendreSiPause(g); if (perdu()) return;
   const fois = passages.get(v.k) || 0;
   passages.set(v.k, fois + 1); if (passages.size > 2000) passages.clear();
+  if (fois > 0 && !d.securite && !d.delicat && !d.masque && !contenuHaineux(v.nom))
+    d = { ...d, replique: phraseMarco(dernierVerdict.get(v.k) === 'non' ? 'retourRecale' : 'habitue', nomSur(v.nom)) + ' ' + d.replique };
+  dernierVerdict.set(v.k, d.d); if (dernierVerdict.size > 2000) dernierVerdict.clear();
   vus.set(v.k, Date.now()); if (vus.size > 2000) vus.clear();
   let replique = d.replique;
   if (fois && d.source === 'local' && !v.reponse) replique = hasard(['Encore toi ?! ', 'Ah, te revoilà… ', 'Tu t’accroches, hein ? ']) + replique;
@@ -1231,7 +1270,7 @@ setInterval(() => {
   if (Date.now() - calme < 9000) return;
   calme = Date.now();
   scene.tic(hasard(['montre', 'muscles', 'baille', 'danse', 'lunettes']));
-  if (Math.random() < .7) { const t = hasard(['Alors, personne veut entrer ?', 'Allez, invente-moi une bonne excuse.', 'Je m’ennuie… écrivez quelque chose !', 'Le premier qui me fait rire passe.', 'J’ai tout entendu dans ma vie. Surprends-moi.', 'Pas de timidité, le trottoir est froid.']); bulle(t, null, 4000); dire(t, 1, false, false, PRIO.rappel); }
+  if (Math.random() < .7) { const t = phraseMarco(Math.random() < .75 ? 'ambianceCalme' : (Math.random() < .5 ? 'humeurDrole' : 'humeurBlase')); bulle(t, null, 4000); dire(t, 1, false, false, PRIO.rappel); }
 }, 1000);
 function abandonner(viderFile) {
   // Passer : abandonne le visiteur courant seulement ; file, preuves, VIP
@@ -1283,6 +1322,7 @@ function crediterEntree(v) { // tournée générale : mêmes crédits qu'une ent
 // Petit cadeau (niveau 1) : bénéfice appliqué une seule fois, jamais
 // stocké en plus d'un passage en cours (courant avant verdict, preuve).
 function appliquerVipPetitCadeau(cle) {
+  if (estSecuriteRecente(cle) || visiteurSecurite(presence(cle))) return; // un cadeau ne force rien sur un cas sécurité/haine
   const concerne = presence(cle);
   if (!concerne) { poserVip(vip, cle, Date.now()); return; }
   if (concerne === courant && concerne._verdictDit) { poserVip(vip, cle, Date.now()); return; }
@@ -1295,6 +1335,7 @@ function appliquerVipPetitCadeau(cle) {
 }
 function cadeau(e) {
   if (!lance) return;
+  e = { ...e, nom: nomSur(e.nom), cadeau: contenuHaineux(e.cadeau) ? 'un cadeau' : e.cadeau };
   const pieces = bornerEntier(e.pieces, 0, 100000, 0);
   // Séries cumulées : seulement type 1 avec groupId (E20), fenêtre 5 min.
   const n = serieCadeau(series, { ...e, pieces }, Date.now());
@@ -1323,7 +1364,7 @@ function cadeau(e) {
     const q = enPreuve.get(e.cle);
     if (q && !visiteurSecurite(q)) { clearTimeout(q.expire); q.cadeauEnAttente = true; }
   }
-  if (niveau === 1 && !annonce.effetApplique) {
+  if (niveau === 1 && !annonce.effetApplique && !securite) {
     if (pause) annonce.effetDiffere = true; // E14 : compté, effet différé à la reprise
     else { appliquerVipPetitCadeau(e.cle); annonce.effetApplique = true; }
   }
@@ -1344,7 +1385,7 @@ function annoncer() {
     jouer('cadeau');
     sur(() => scene.effetCadeau(c.niveau)); eclair(['#ff4d9d', '#ffd23f', '#ffffff'][c.niveau - 1]);
     if (c.niveau === 3) {
-      phrase = hasard([`TOURNÉE GÉNÉRALE ! Merci ${c.nom} ! Tout le monde entre !`, `${c.nom} est le roi de la nuit ! Ouvrez les portes !`]);
+      phrase = phraseMarco('cadeauGros', c.nom);
       sur(() => { scene.feteGenerale(8); scene.pluie(200, 0, 3.5, .5); scene.portes?.(true); });
       if (!c.securite) danserAvecInvite(c.nom, 6); // le donateur danse avec Marco
       const tous = [], restants = [];
@@ -1384,7 +1425,7 @@ function annoncer() {
           armerExpirationPreuve(concerne);
         }
       } else {
-        phrase = hasard([`${c.nom}, tapis rouge ! Tu passes en VIP !`, `Oh ! ${c.nom} régale. Entrée VIP immédiate !`]);
+        phrase = phraseMarco('cadeauMoyen', c.nom);
         sur(() => { scene.feteGenerale(3); });
         danserAvecInvite(c.nom, 4); // tapis rouge : le donateur danse avec Marco
         const verdictVip = { d: 'oui', replique: 'Pour un VIP comme toi ? La porte est ouverte.', gag: 'aucun' };
@@ -1403,9 +1444,12 @@ function annoncer() {
         }
         ranger();
       }
+    } else if (c.securite || visiteurSecurite(presence(c.cle))) {
+      phrase = `Merci ${c.nom} ! Beau cadeau… mais là, Marco juge quand même.`;
+      if (!courant) sur(() => scene.emote('salut', 'content', 2));
     } else {
       if (c.effetDiffere && !c.effetApplique) { appliquerVipPetitCadeau(c.cle); c.effetApplique = true; c.effetDiffere = false; }
-      phrase = hasard([`Merci ${c.nom} ! Ton prochain passage est en VIP.`, `Une petite attention ? ${c.nom}, je te retiens. VIP !`]);
+      phrase = phraseMarco('cadeauPetit', c.nom);
       if (!courant) sur(() => scene.emote('salut', 'content', 2));
     }
     bulle(phrase, null, 3500, true); // secondaire : ne coupe pas les sous-titres d'un verdict
@@ -1436,6 +1480,7 @@ function feteLikesSiDue() {
   $('likes').classList?.add('palier');
   setTimeout(() => $('likes').classList?.remove('palier'), 850);
   danserFete(5); // Marco + visiteur/file dansent la fête des likes
+  dire(phraseMarco('feteLikes'), 1, false, false, PRIO.cadeau);
   clearTimeout(minuteurBanniereLikes);
   // M3 : n'efface que sa propre bannière, jamais le verdict suivant.
   minuteurBanniereLikes = setTimeout(() => { if (jeton === jetonBanniere && !courant) banniere(''); }, 3500);
@@ -1482,10 +1527,10 @@ function majDiagnostic() {
   majEnteteConnexion();
   const age = diag.dernier ? Math.round((Date.now() - diag.dernier) / 1000) : null;
   const quand = diag.dernier ? new Date(diag.dernier).toLocaleTimeString('fr-FR') + (age > 5 ? ` (il y a ${age} s)` : '') : 'aucun pour le moment';
-  const inconnus = diag.typesInconnus.map(x => `${x.type} ×${x.n}`).join(', ') || 'aucun';
+  const inconnus = diag.typesInconnus.map(x => `${contenuHaineux(x.type) ? 'type masqué' : x.type} ×${x.n}`).join(', ') || 'aucun';
   const likes = diag.likesBruts.map(x => `${x.valeur}→${x.retenu}`).join(' · ') || 'aucun';
-  const champs = liste => liste.map(x => `${x.champ} ×${x.n}`).join(', ') || 'aucun';
-  z.textContent = `Diagnostic Euler (depuis l’ouverture de la page)\nChat : ${diag.chat} · Cadeaux : ${diag.cadeaux} · Likes : ${diag.likes} · Abonnés : ${diag.abonnes} · Sociaux : ${diag.sociaux}\nCadeaux sans valeur : ${diag.cadeauxSansPieces} · Inconnus : ${diag.inconnus} · Périmés rejetés : ${diag.perimes} · Illisibles : ${diag.invalides} · Doublons : ${diag.doublons}\nValeurs négatives rejetées/bornées : ${diag.negatifs} · Chat/cadeaux avant lancement ignorés (ids non consommés, réémission possible) : ${diag.avantLancement} · Report flood en attente : ${reportEuler.length} (perdus non importants : ${diag.reportPerdus}) · Phrases audio rejetées : ${arbitre.stats.rejets} (purgées : ${arbitre.stats.purges})\nDernier événement : ${quand}${diag.alerteHorloge ? '\n⚠️ Beaucoup d’événements périmés : l’horloge de la tablette est peut-être décalée (vérifie date/heure automatique).' : ''}\nTypes inconnus : ${inconnus}\nLikes bruts reçus (valeur→retenue, incrément supposé, pas de delta deviné) : ${likes}\nChamps likes vus (noms seulement) : ${champs(diag.champsLikes)}\nChamps sociaux vus (noms seulement) : ${champs(diag.champsSociaux)}`;
+  const champs = liste => liste.map(x => `${contenuHaineux(x.champ) ? 'champ masqué' : x.champ} ×${x.n}`).join(', ') || 'aucun';
+  z.textContent = `Diagnostic Euler (depuis l’ouverture de la page)\nChat : ${diag.chat} · Cadeaux : ${diag.cadeaux} · Likes : ${diag.likes} · Abonnés : ${diag.abonnes} · Sociaux : ${diag.sociaux}\nCadeaux sans valeur : ${diag.cadeauxSansPieces} · Inconnus : ${diag.inconnus} · Périmés rejetés : ${diag.perimes} · Illisibles : ${diag.invalides} · Doublons : ${diag.doublons}\nValeurs négatives rejetées/bornées : ${diag.negatifs} · Chat/cadeaux avant lancement ignorés (ids non consommés, réémission possible) : ${diag.avantLancement} · Report flood en attente : ${reportEuler.length} (perdus non importants : ${diag.reportPerdus}) · Phrases audio rejetées : ${arbitre.stats.rejets} (purgées : ${arbitre.stats.purges})\nDernier événement : ${quand}${diag.alerteHorloge ? '\n⚠️ Beaucoup d’événements périmés : l’horloge de l’appareil est peut-être décalée (vérifie date/heure automatique).' : ''}\nTypes inconnus : ${inconnus}\nLikes bruts reçus (valeur→retenue, incrément supposé, pas de delta deviné) : ${likes}\nChamps likes vus (noms seulement) : ${champs(diag.champsLikes)}\nChamps sociaux vus (noms seulement) : ${champs(diag.champsSociaux)}`;
 }
 function noterDiag() { // affichage au plus une fois par seconde, même sous flood
   if (diagMinuteur) return;
@@ -1588,7 +1633,7 @@ const reportEuler = []; // flood : tranches reportées, rien d'important perdu
 let minuteurReport = 0;
 const TRANCHE_EULER = 200, MAX_REPORT_EULER = 5000;
 const evenementImportant = e => e.genre === 'cadeau' || e.genre === 'abo' ||
-  (e.genre === 'chat' && (!!verdictSecurite(e.texte) || masqueRapide(e.texte) || casSecurite(e.texte, null)));
+  (e.genre === 'chat' && (contenuHaineux(e.texte) || !!verdictSecurite(e.texte) || masqueRapide(e.texte) || casSecurite(e.texte, null)));
 function traiterEvenement(e, maintenant) {
   const perime = estPerime(e.ts, maintenant);
   diag.alerteHorloge = noterFenetrePerimes(diag.fenetrePerimes, perime, maintenant);
@@ -1722,7 +1767,7 @@ const faux = (niveau, nom) => ({ nom, cle: nom.toLowerCase(), gid: 't' + niveau,
 function majEtatIA() { $('etatIA').textContent = cleIA() ? (etatIA.dernier || 'Clé enregistrée') : 'Mode simplifié (sans clé)'; }
 function majEtatDemarrage() {
   const soucis = [];
-  if (erreurScene) soucis.push('⚠️ Mode dégradé sans image 3D (' + erreurScene + ') : le jeu continue, Marco juge et parle. Recharge la page pour retenter la 3D.');
+  if (erreurScene) soucis.push('⚠️ Mode dégradé sans image 3D (' + (contenuHaineux(erreurScene) ? 'erreur masquée' : erreurScene) + ') : le jeu continue, Marco juge et parle. Recharge la page pour retenter la 3D.');
   if (!etatCerveau.sens && etatCerveau.raison) soucis.push('⚠️ Mode dégradé : ' + etatCerveau.raison + ' — le sens des phrases est désactivé, Marco juge avec les tournures connues et l’IA si une clé est saisie.');
   const texte = soucis.join(' ');
   if ($('avertissement')) $('avertissement').textContent = texte;
@@ -1819,7 +1864,7 @@ const actions = {
     $('cleIA').placeholder = '•••••• enregistrée'; $('etatIA').textContent = 'Test en cours…';
     oublierPausesIA();
     const [r] = await jugerIA([{ message: 'Je ne viens pas pour me battre, juste pour danser' }], cleIA());
-    $('etatIA').textContent = r ? `✅ L’IA répond : « ${r.replique} »` : '❌ ' + etatIA.dernier + '. Le mode simplifié prend le relais.';
+    $('etatIA').textContent = r ? `✅ L’IA répond : « ${contenuHaineux(r.replique) ? REPLIQUE_HAINE : r.replique} »` : '❌ ' + etatIA.dernier + '. Le mode simplifié prend le relais.';
   },
   oublierIA() { try { localStorage.removeItem('videur_cle_ia'); } catch {} $('cleIA').placeholder = ''; majEtatIA(); },
   likes() { if (exigerLancement()) aimer(300); },
@@ -1950,6 +1995,6 @@ window.videur = {
   etat: () => ({ file: file.length, preuves: enPreuve.size, occupe: !!courant, lance, pause }),
   diag: () => ({ chat: diag.chat, cadeaux: diag.cadeaux, likes: diag.likes, abonnes: diag.abonnes,
     sociaux: diag.sociaux, inconnus: diag.inconnus, perimes: diag.perimes, doublons: diag.doublons,
-    dernier: diag.dernier, typesInconnus: diag.typesInconnus.map(x => ({ ...x })) }),
+    dernier: diag.dernier, typesInconnus: diag.typesInconnus.map(x => ({ type: contenuHaineux(x.type) ? 'type masqué' : x.type, n: x.n })) }),
   scene: { get fps() { return scene.fps; }, get ratio() { return scene.ratio; }, infos: () => scene.infos() },
 };
