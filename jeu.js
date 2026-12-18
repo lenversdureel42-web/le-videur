@@ -1,5 +1,5 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
-import { creerScene } from './scene.js?v=5';
+import { creerScene } from './scene.js?v=6';
 import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite } from './cerveau.js?v=7';
 import { MEMES, creerMemes, memeSeul } from './memes.js?v=9';
 
@@ -606,7 +606,7 @@ async function parler(texte, qui, classe, vite = 1, enchaine = false, priorite =
   const q = options.question ? el('span', 'question', ' ' + options.question) : null;
   if (q) d.append(q);
   $('bulle').replaceChildren(d);
-  ajuster(d, $('bulle'), 4.9); s.textContent = ''; if (q) q.textContent = '';
+  ajuster(d, $('bulle'), 4.35); s.textContent = ''; if (q) q.textContent = '';
   // E17 : on attend la fin réelle de la phrase (ou son rejet/purge),
   // bornée pour ne jamais bloquer le déroulement.
   let finParole;
@@ -631,10 +631,17 @@ function banniere(texte, couleur) {
   clearTimeout(minuteurBanniere);
   b.style.display = 'none'; if (!texte) return jeton;
   b.textContent = texte; b.style.color = couleur;
-  // Une seule ligne dans la zone sûre (A3) : taille selon la longueur.
-  b.style.fontSize = Math.min(6.4, 78 / Math.max(10, texte.length * .62)) + 'cqw';
-  void b.offsetWidth; b.style.display = 'block';
-  minuteurBanniere = setTimeout(() => { if (jeton === jetonBanniere) b.style.display = 'none'; }, 4500);
+  // Une seule ligne dans sa bande réservée : taille selon la longueur.
+  b.style.fontSize = Math.min(5.6, 72 / Math.max(10, texte.length * .58)) + 'cqw';
+  const montrer = () => {
+    if (jeton !== jetonBanniere) return;
+    void b.offsetWidth; b.style.display = 'flex';
+    minuteurBanniere = setTimeout(() => { if (jeton === jetonBanniere) b.style.display = 'none'; }, 4500);
+  };
+  // Séquence verdict : le tampon frappe d'abord, la bannière suit.
+  // Leurs bandes sont séparées, mais l'œil lit un élément à la fois.
+  if ($('tampon').style.display === 'flex') minuteurBanniere = setTimeout(montrer, 650);
+  else montrer();
   return jeton;
 }
 let minuteurBulle = 0;
@@ -645,7 +652,7 @@ function bulle(texte, qui, duree = 4000, secondaire = false) {
   if (secondaire && parlerActif) { bulleEnAttente = { texte, qui, duree }; return; }
   clearTimeout(minuteurBulle); jetonTexte++; parlerActif = 0;
   const d = el('div'); if (qui) d.append(el('small', '', '@' + qui)); d.append(document.createTextNode(texte));
-  $('bulle').replaceChildren(d); ajuster(d, $('bulle'), 4.9);
+  $('bulle').replaceChildren(d); ajuster(d, $('bulle'), 4.35);
   if (duree) minuteurBulle = setTimeout(() => $('bulle').replaceChildren(), duree);
 }
 function carte(v, d, attente) {
@@ -663,12 +670,12 @@ function carte(v, d, attente) {
     img.src = v.photo;
   }
   const p = c.querySelector('p'); p.textContent = v.masque ? '••• message masqué •••' : attente ? '••• message reçu •••' : '« ' + v.message + ' »';
-  const depart = p.textContent.length > 90 ? 3 : p.textContent.length > 60 ? 3.6 : 4.6;
+  const depart = p.textContent.length > 90 ? 2.8 : p.textContent.length > 60 ? 3.35 : 4.25;
   for (let t = depart; t >= 2; t -= .25) { p.style.fontSize = t + 'cqw'; if (c.scrollHeight <= c.clientHeight) break; }
 }
 function tampon(texte, couleur) {
   if (texte && $('regles').classList.contains('ouvert')) regles(false);
-  const t = $('tampon'); t.style.display = texte ? 'block' : 'none';
+  const t = $('tampon'); t.style.display = texte ? 'flex' : 'none';
   const s = el('span', '', texte); s.style.color = couleur || '#fff'; t.replaceChildren(s);
 }
 function evincerFaibles(classement, noms, max = 500) {

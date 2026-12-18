@@ -15,9 +15,31 @@ function mesh(geo, m, x = 0, y = 0, z = 0, parent) {
 }
 function groupe(x = 0, y = 0, z = 0, parent) { const g = new T.Group(); g.position.set(x, y, z); if (parent) parent.add(g); return g; }
 
+/* Qualité d'image adaptative : on vise la netteté (DPR jusqu'à 2) sans
+   dépasser un budget de pixels, puis on monte/descend selon les fps avec
+   hystérésis (seuils distincts, 2 fenêtres rapides, repos après changement)
+   pour éviter les oscillations sur tablette. */
+export function ratioMaxPour(largeur, hauteur, dpr = 1) {
+  const pixels = Math.max(1, (largeur || 0) * (hauteur || 0));
+  const plafondPixels = Math.sqrt(2800000 / pixels);
+  return Math.round(Math.max(.85, Math.min(dpr || 1, 2, plafondPixels)) * 100) / 100;
+}
+export function qualiteSuivante(ratio, fps, ratioMax, etat = {}) {
+  const rapides = etat.rapides || 0, repos = etat.repos || 0;
+  const borne = v => Math.round(Math.max(.85, Math.min(ratioMax, v)) * 100) / 100;
+  if (repos > 0) return { ratio: borne(ratio), rapides: 0, repos: repos - 1 };
+  if (fps < 45 && ratio > .85) return { ratio: borne(ratio - .2), rapides: 0, repos: 1 };
+  if (fps >= 56 && ratio < ratioMax) {
+    return rapides + 1 >= 2
+      ? { ratio: borne(ratio + .15), rapides: 0, repos: 1 }
+      : { ratio: borne(ratio), rapides: rapides + 1, repos: 0 };
+  }
+  return { ratio: borne(ratio), rapides: 0, repos: 0 };
+}
+
 function toile(w, h, dessin) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; dessin(c.getContext('2d'), w, h);
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 const halo = toile(64, 64, x => {
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -214,8 +236,8 @@ export function creerScene(canvas) {
     if (bandeauContexte) bandeauContexte.firstChild.textContent = 'Image 3D retrouvée : rechargement propre de la page…';
     if (!rechargement) { rechargement = true; setTimeout(() => location.reload(), 600); }
   });
-  const ratioMax = Math.min(devicePixelRatio || 1, 1.25); // DPR plafonné tablette (E26)
-  let ratio = ratioMax;
+  let ratioMax = ratioMaxPour(canvas.clientWidth, canvas.clientHeight, devicePixelRatio || 1);
+  let ratio = Math.min(1.35, ratioMax); // départ prudent, montée si les fps tiennent
   rendu.setPixelRatio(ratio);
   const scene = new T.Scene(); scene.background = new T.Color(0x0a0620); scene.fog = new T.Fog(0x0a0620, 13, 30);
   const camera = new T.PerspectiveCamera(42, 9 / 16, .1, 60);
@@ -227,9 +249,9 @@ export function creerScene(canvas) {
   const interieur = new T.PointLight(0xb026ff, 10, 6); interieur.position.set(0, 2, -1.8); scene.add(interieur);
 
   const decor = new T.Group();
-  const brique = toile(256, 256, (x, w, h) => {
+  const brique = toile(512, 512, (x, w, h) => {
     x.fillStyle = '#1b1030'; x.fillRect(0, 0, w, h);
-    for (let j = 0; j < 16; j++) for (let i = -1; i < 8; i++) { x.fillStyle = `hsl(${265 + Math.random() * 30},40%,${17 + Math.random() * 7}%)`; x.fillRect(i * 32 + (j % 2) * 16 + 1, j * 16 + 1, 30, 14); }
+    for (let j = 0; j < 16; j++) for (let i = -1; i < 8; i++) { x.fillStyle = `hsl(${265 + Math.random() * 30},40%,${17 + Math.random() * 7}%)`; x.fillRect(i * 64 + (j % 2) * 32 + 2, j * 32 + 2, 60, 28); }
   });
   brique.wrapS = brique.wrapT = T.RepeatWrapping; brique.repeat.set(2, 2);
   const mur = mat(0xffffff, { map: brique });
@@ -329,7 +351,7 @@ export function creerScene(canvas) {
     const v = videur.torse;
     mesh(boite(.1, .28, .02), uni(0xf2f2f2), 0, .34, .222, v);
     mesh(boite(.045, .25, .022), uni(0xc1123f), 0, .31, .226, v);
-    const badge = mesh(new T.PlaneGeometry(.18, .07), uni(0xffffff, { map: toile(128, 48, x => { x.fillStyle = '#ffd23f'; x.fillRect(0, 0, 128, 48); x.fillStyle = '#111'; x.font = '900 30px system-ui'; x.textAlign = 'center'; x.fillText('MARCO', 64, 35); }) }), -.17, .4, .212, v); badge.rotation.y = -.3;
+    const badge = mesh(new T.PlaneGeometry(.18, .07), uni(0xffffff, { map: toile(256, 96, x => { x.fillStyle = '#ffd23f'; x.fillRect(0, 0, 256, 96); x.fillStyle = '#111'; x.font = '900 60px system-ui'; x.textAlign = 'center'; x.fillText('MARCO', 128, 70); }) }), -.17, .4, .212, v); badge.rotation.y = -.3;
     mesh(G.chaine ||= new T.TorusGeometry(.1, .012, 6, 18), or, 0, .52, .06, v).rotation.x = 1.25;
   }
   videur.cible = 'crois'; scene.add(videur.racine);
@@ -344,13 +366,13 @@ export function creerScene(canvas) {
       ? [...new Intl.Segmenter('fr', { granularity: 'grapheme' }).segment(nom)].map(x => x.segment)
       : Array.from(nom);
     const court = graphemes.length > 14 ? graphemes.slice(0, 13).join('') + '…' : nom;
-    const t = toile(256, 64, x => {
-      x.font = '800 32px system-ui, sans-serif'; const w = Math.min(248, x.measureText(court).width + 28);
-      x.fillStyle = 'rgba(12,6,30,.88)'; x.beginPath(); if (x.roundRect) x.roundRect((256 - w) / 2, 7, w, 50, 25); else x.rect((256 - w) / 2, 7, w, 50); x.fill();
-      x.strokeStyle = 'rgba(31,224,255,.8)'; x.lineWidth = 3; x.stroke();
+    const t = toile(512, 128, x => {
+      x.font = '800 64px system-ui, sans-serif'; const w = Math.min(496, x.measureText(court).width + 56);
+      x.fillStyle = 'rgba(12,6,30,.88)'; x.beginPath(); if (x.roundRect) x.roundRect((512 - w) / 2, 14, w, 100, 50); else x.rect((512 - w) / 2, 14, w, 100); x.fill();
+      x.strokeStyle = 'rgba(31,224,255,.8)'; x.lineWidth = 6; x.stroke();
       x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
       if ('direction' in x) x.direction = 'auto';
-      x.fillText(court, 128, 33, 232);
+      x.fillText(court, 256, 66, 464);
     });
     const s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: true, transparent: true }));
     s.scale.set(.9, .225, 1); s.position.y = 1.86; s.renderOrder = 5; return s;
@@ -596,6 +618,8 @@ export function creerScene(canvas) {
   let dernierW = 0, dernierH = 0, dernierRatio = 0;
   function taille() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+    ratioMax = ratioMaxPour(w, h, devicePixelRatio || 1);
+    if (ratio > ratioMax) ratio = ratioMax;
     if (w !== dernierW || h !== dernierH || ratio !== dernierRatio) { // setSize seulement si changé (E26)
       dernierW = w; dernierH = h; dernierRatio = ratio;
       rendu.setPixelRatio(ratio);
@@ -606,20 +630,20 @@ export function creerScene(canvas) {
   }
   addEventListener('resize', taille); taille();
 
-  let t = 0, avant = performance.now(), fps = 60, mesure = 0, images = 0, fenetresRapides = 0;
+  let t = 0, avant = performance.now(), fps = 60, mesure = 0, images = 0, etatQualite = { rapides: 0, repos: 0 };
   document.addEventListener('visibilitychange', () => { // retour d'arrière-plan : mesure repart à zéro (E27)
-    avant = performance.now(); mesure = 0; images = 0; fenetresRapides = 0;
+    avant = performance.now(); mesure = 0; images = 0; etatQualite = { rapides: 0, repos: 0 };
   });
   function boucle(maintenant) {
     requestAnimationFrame(boucle);
     const brut = (maintenant - avant) / 1000, dt = Math.min(brut, .1); avant = maintenant; t += dt;
     if (brut <= .5) { images++; mesure += brut; } // frame d'arrière-plan ignorée, pas de chute de résolution
-    if (mesure > 2) { // qualité adaptative, descente et remontée durable
+    if (mesure > 1.5) { // qualité adaptative avec hystérésis
       fps = images / mesure; images = 0; mesure = 0;
-      if (fps < 40 && ratio > .9) { ratio = Math.max(.9, ratio - .15); fenetresRapides = 0; taille(); }
-      else if (fps > 55 && ratio < ratioMax) {
-        if (++fenetresRapides >= 2) { ratio = Math.min(ratioMax, ratio + .1); fenetresRapides = 0; taille(); }
-      } else fenetresRapides = 0;
+      const avantRatio = ratio;
+      etatQualite = qualiteSuivante(ratio, fps, ratioMax, etatQualite);
+      ratio = etatQualite.ratio;
+      if (ratio !== avantRatio) taille();
     }
     for (const x of [...taches]) {
       x.t += dt; const k = x.d > 0 ? Math.min(1, x.t / x.d) : 1;
