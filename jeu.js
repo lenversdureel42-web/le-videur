@@ -1,7 +1,7 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
 import { creerScene } from './scene.js?v=7';
-import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite } from './cerveau.js?v=7';
-import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=12';
+import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite } from './cerveau.js?v=8';
+import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=13';
 
 const $ = id => document.getElementById(id);
 const lire = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
@@ -668,7 +668,7 @@ function ajuster(cible, zone, depart, plancher = 1.9) {
   const longueur = (cible.textContent || '').length;
   let t = longueur > 220 ? Math.min(depart, 2.6) : longueur > 150 ? Math.min(depart, 3.2)
     : longueur > 100 ? Math.min(depart, 3.9) : depart;
-  for (; t >= plancher; t -= .25) { cible.style.fontSize = t + 'cqw'; if (cible.offsetHeight <= zone.clientHeight - 6) break; }
+  for (; t >= plancher; t -= .25) { cible.style.fontSize = t + 'cqw'; if (cible.scrollHeight <= cible.clientHeight + 1 && cible.offsetHeight <= zone.clientHeight - 4) break; }
   if (t < plancher) cible.style.fontSize = plancher + 'cqw';
 }
 const passages = new Map(); // qui est déjà venu pendant ce LIVE
@@ -694,6 +694,7 @@ async function parler(texte, qui, classe, vite = 1, enchaine = false, priorite =
     s.textContent += (i ? ' ' : '') + mots[i];
     await pauseMs((90 + mots[i].length * 38) / vite);
   }
+  s.textContent = texte; // citation finale exacte, espaces compris
   if (q) q.textContent = ' ' + options.question;
   await pauseMs(420 / vite);
   await Promise.race([paroleFinie, pauseMs(Math.min(15000, dureeEstimee(texte, cfg.voixVitesse * vite) + 2000))]);
@@ -901,10 +902,9 @@ function ajouterMessage(nom, message, photo) {
   if (!analyse.masque && !pause) {
     // Mème dans une vraie demande : le son part comme avant, et l'étiquette
     // s'affiche aussi (sans phrase en plus, le verdict de Marco arrive).
-    const rm = memes.lire(nom, message);
-    if (rm === 'joue' || rm === 'attente' || rm === 'sansfichier' || rm === 'muet') {
-      const mm = trouverMeme(message); if (mm) reactionMeme(mm, nom, false, !analyse.sensible);
-    }
+    memes.lire(nom, message); // le cooldown ne limite que le son
+    const mm = trouverMeme(message);
+    if (mm) reactionMeme(mm, nom, false, !analyse.sensible); // étiquette + danse toujours, même en repos/occupé
   }
   if (deja) {
     // Réécriture : ancienneté et photo réinitialisées, exemption réévaluée
@@ -1404,7 +1404,7 @@ function majLikes() {
   const a = affichageLikes(likes, PALIER), zone = $('likes');
   zone.style.display = 'block';
   zone.querySelector('i').style.transform = 'scaleX(' + (a.largeur / 100) + ')';
-  zone.querySelector('span').textContent = a.texte;
+  zone.querySelector('#likesTexte').textContent = a.texte.replace(/^❤️\s*/, ''); // cœur séparé : le chiffre n'est jamais caché derrière
 }
 function feteLikesSiDue() {
   if (!lance || pause || Math.floor(likes / PALIER) <= paliersFetes) return;

@@ -22,12 +22,14 @@ const NOYAUX = {
   'quoicoubeh': String.raw`(?:quoi|koi) ?(?:cou+|kou+|ku+) ?be+h*`,
   'huss': String.raw`(?:hu+ss+|hu+s|ho+uss+|o+uss+)`,
 };
+// Répétitions avec ou sans espaces : dans le chat (et au clavier mobile),
+// « husshusshuss », « degatdegat » ou « sussus » arrivent aussi.
 export const MEMES = [
-  { id: 'sus', nom: 'SUS', motif: new RegExp(String.raw`\b${NOYAUX.sus}\b`) },
+  { id: 'sus', nom: 'SUS', motif: new RegExp(String.raw`\b${NOYAUX.sus}(?: ?${NOYAUX.sus})*\b`) },
   { id: 'allo-doudou', nom: 'Allô Doudou', motif: new RegExp(String.raw`\b${NOYAUX['allo-doudou']}\b`) },
-  { id: 'degat', nom: 'Dégât, dégât', motif: new RegExp(String.raw`\b${NOYAUX.degat}(?: ${NOYAUX.degat})?\b`) },
-  { id: 'quoicoubeh', nom: 'QUOICOUBEH', motif: new RegExp(String.raw`\b${NOYAUX.quoicoubeh}\b`) },
-  { id: 'huss', nom: 'Huss Huss Huss', motif: new RegExp(String.raw`\b${NOYAUX.huss}(?: ${NOYAUX.huss}){0,4}\b`) },
+  { id: 'degat', nom: 'Dégât, dégât', motif: new RegExp(String.raw`\b${NOYAUX.degat}(?: ?${NOYAUX.degat})?\b`) },
+  { id: 'quoicoubeh', nom: 'QUOICOUBEH', motif: new RegExp(String.raw`\b${NOYAUX.quoicoubeh}(?: ?${NOYAUX.quoicoubeh})*\b`) },
+  { id: 'huss', nom: 'Huss Huss Huss', motif: new RegExp(String.raw`\b${NOYAUX.huss}(?: ?${NOYAUX.huss}){0,4}\b`) },
 ];
 
 const DUREE_MAX = 10000;      // aucun mème ne reste plus longtemps à l'écran
@@ -48,11 +50,11 @@ export const trouverMeme = message => {
 // émojis et petits mots de remplissage ignorés) : ce n'est pas une demande
 // d'entrée. « c'est sus », « trop sus », « quel dégât » comptent comme seuls.
 const MOTIFS_SEULS = {
-  'sus': new RegExp(String.raw`^(?:c est |trop |tres |vraiment |mdr |lol )*${NOYAUX.sus}(?: ${NOYAUX.sus})*$`),
+  'sus': new RegExp(String.raw`^(?:c est |trop |tres |vraiment |mdr |lol )*${NOYAUX.sus}(?: ?${NOYAUX.sus})*$`),
   'allo-doudou': new RegExp(String.raw`^(?:${NOYAUX['allo-doudou']}|d+o+u+d+o+u+)(?: (?:${NOYAUX['allo-doudou']}|d+o+u+d+o+u+))*$`),
-  'degat': new RegExp(String.raw`^(?:quel |quelle |oh )?${NOYAUX.degat}(?: ${NOYAUX.degat})*$`),
-  'quoicoubeh': new RegExp(String.raw`^${NOYAUX.quoicoubeh}(?: ${NOYAUX.quoicoubeh})*$`),
-  'huss': new RegExp(String.raw`^${NOYAUX.huss}(?: ${NOYAUX.huss}){0,4}$`), // huss répété 1 à 5 fois
+  'degat': new RegExp(String.raw`^(?:quel |quelle |oh )?${NOYAUX.degat}(?: ?${NOYAUX.degat})*$`),
+  'quoicoubeh': new RegExp(String.raw`^${NOYAUX.quoicoubeh}(?: ?${NOYAUX.quoicoubeh})*$`),
+  'huss': new RegExp(String.raw`^${NOYAUX.huss}(?: ?${NOYAUX.huss}){0,4}$`), // huss répété 1 à 5 fois, collé ou non
 };
 export const memeSeul = message => { const t = normaliser(message); return MEMES.find(m => MOTIFS_SEULS[m.id].test(t)) || null; };
 
@@ -126,7 +128,7 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut =
     const moi = courant = { m, sortie: null, source: null, lecteur: null };
     dernier.set(m.id, Date.now());
     if (pseudo) { // cooldown spectateur consommé à la lecture seulement
-      spectateurs.set(String(pseudo).toLowerCase(), Date.now());
+      spectateurs.set(String(pseudo).toLowerCase() + '|' + m.id, Date.now()); // par spectateur ET par mème
       if (spectateurs.size > 2000) spectateurs.clear();
     }
     auDebut();
@@ -190,7 +192,7 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut =
     const m = actif() ? trouverMeme(message) : null;
     if (!m) return null;
     stats.detectes++;
-    const t = Date.now(), k = String(pseudo).toLowerCase();
+    const t = Date.now(), k = String(pseudo).toLowerCase() + '|' + m.id; // cooldown par mème, jamais global
     if (t - (dernier.get(m.id) || 0) < repos() || t - (spectateurs.get(k) || 0) < REPOS_SPECTATEUR
         || courant?.m === m || attente?.m === m) { stats.repos++; noter(m, 'détecté mais en repos anti-spam'); return 'repos'; }
     if (attente) { stats.occupes++; noter(m, 'détecté mais un autre mème attendait'); return 'occupe'; }

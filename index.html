@@ -16,7 +16,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{background:#170a30}
-html,body{height:100%;position:fixed;inset:0;background:radial-gradient(circle at 15% 0%,#ff2d9533,transparent 45%),radial-gradient(circle at 85% 0%,#1fe0ff2e,transparent 45%),radial-gradient(circle at 50% 100%,#7c4dff40,transparent 55%),radial-gradient(circle at 50% 30%,#3a1766,#170a30 75%);color:#fff;font-family:system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow:hidden;overscroll-behavior:none}
+html,body{height:100%;position:fixed;inset:0;background:radial-gradient(circle at 15% 0%,#ff2d951f,transparent 42%),radial-gradient(circle at 85% 0%,#1fe0ff1a,transparent 42%),radial-gradient(circle at 50% 100%,#7c4dff2e,transparent 55%),linear-gradient(180deg,#1d0b3d,#170a30 30%,#12072a 70%,#1a0a38);color:#fff;font-family:system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow:hidden;overscroll-behavior:none}
 /* Zone sûre 9:16 centrée : sur iPhone très vertical, tout l'essentiel tient
    dans le format du live TikTok, le décor néon remplit le haut et le bas.
    Sur tablette 10:16 et en 9:16, le cadre remplit l'écran comme avant. */
@@ -53,20 +53,21 @@ canvas{width:100%;height:100%;display:block}
 #vip u{grid-column:1/-1;text-decoration:none;text-align:center;max-width:21cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:min(2.8cqw,1.18cqh);line-height:1.08}
 #likes{left:3cqw;right:3cqw;top:17.7cqh;height:2.8cqh;background:#0d0724ee;border:2px solid #ff6fb5;border-radius:3cqh;overflow:hidden;display:block;font-size:min(3.7cqw,1.72cqh);font-weight:900;text-align:center;line-height:calc(2.8cqh - 4px);z-index:2}
 #likes::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#ffffff66 calc(10% - 2px) 10%);pointer-events:none}
-#likes span{display:inline-block;position:relative;z-index:1;white-space:nowrap}
-#likes.pulse span{animation:coeur .3s ease-out}
+#likes>span{display:inline-flex;align-items:center;gap:.45em;position:relative;z-index:1;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+#likes .coeur{font-size:.92em;line-height:1}
+#likesTexte{text-shadow:0 1px 3px #000,0 0 8px #000c}
+#likes.pulse .coeur{animation:coeur .3s ease-out}
 #likes.palier{animation:palierFlash .8s ease-out}
 @keyframes coeur{40%{transform:scale(1.12)}}
 @keyframes palierFlash{0%,100%{box-shadow:0 0 0 #ff2d95}40%{box-shadow:0 0 30px #ff2d95}}
 #likes i{position:absolute;inset:0;width:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,#ff2d95,#ff7a59,#ffd23f);transition:transform .35s}
-#likes span{position:relative;text-shadow:0 1px 3px #000}
 #aide{position:absolute;left:3cqw;right:3cqw;top:20.9cqh;height:3.8cqh;display:flex;gap:1.6cqw;z-index:2}
 #comment{flex:0 1 48%;min-width:0;min-height:0;border:0;border-radius:2.6cqw;padding:0 2cqw;background:linear-gradient(90deg,#ffd23f,#ff9f1c);color:#1a0b2e;font-weight:900;font-size:min(3.35cqw,1.55cqh);line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 0 14px #ffb30088}
 #rappel{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center;background:#0d0724cc;border:1px solid #6fe8ff66;border-radius:2.6cqw;color:#c9f6ff;font-weight:800;font-size:min(2.65cqw,1.28cqh);line-height:1.12;padding:0 1cqw;pointer-events:none;overflow:hidden}
 /* Étiquette mème : grande, au centre de la zone sûre 9:16, au-dessus de
    tout le reste (sauf panneau), visible 5 s. Avant, elle était coincée en
    petite bande entre l'aide et les abonnés : invisible en live. */
-#reactionMeme{left:9cqw;right:9cqw;transform:rotate(-3deg);top:43cqh;height:7.5cqh;z-index:7;display:none;align-items:center;justify-content:center;flex-direction:column;background:linear-gradient(160deg,#3d0a5ef5,#2a0a3df5);border:4px solid #ff2d95;border-radius:4cqh;padding:.4cqh 6cqw;font-weight:900;font-size:min(8.5cqw,3.6cqh);line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 0 34px #ff2d95cc,0 10px 30px #000a;text-shadow:0 0 12px #ff2d95,0 2px 2px #000;opacity:0;transition:opacity .2s}
+#reactionMeme{left:11cqw;right:11cqw;transform:rotate(-3deg);top:43.6cqh;height:6.6cqh;z-index:7;display:none;align-items:center;justify-content:center;flex-direction:column;background:linear-gradient(160deg,#3d0a5ef5,#2a0a3df5);border:4px solid #ff2d95;border-radius:4cqh;padding:.4cqh 6cqw;font-weight:900;font-size:min(8cqw,3.3cqh);line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 0 34px #ff2d95cc,0 10px 30px #000a;text-shadow:0 0 12px #ff2d95,0 2px 2px #000;opacity:0;transition:opacity .2s}
 #reactionMeme.visible{display:flex;opacity:1;animation:popMeme .45s ease-out}
 @keyframes popMeme{0%{transform:rotate(-3deg) scale(.5);opacity:0}55%{transform:rotate(-3deg) scale(1.12);opacity:1}75%{transform:rotate(-3deg) scale(.97)}100%{transform:rotate(-3deg) scale(1);opacity:1}}
 #reactionMeme small{display:block;text-align:center;color:#ff8fc7;font-size:.45em;line-height:1.05;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis}
@@ -78,18 +79,18 @@ canvas{width:100%;height:100%;display:block}
 #abonnes .vide{opacity:.55}
 #cadre:has(#attente>div) #abonnes,#cadre.preuves-actives #abonnes,#cadre.regles-ouvertes #abonnes{height:4.4cqh}
 #cadre:has(#attente>div) #abonnes .nom:nth-child(n+3),#cadre.preuves-actives #abonnes .nom:nth-child(n+3),#cadre.regles-ouvertes #abonnes .nom:nth-child(n+3){display:none}
-#bulle{left:35cqw;right:3cqw;top:28.7cqh;height:8.6cqh;display:flex;justify-content:center;align-items:flex-end;z-index:2;overflow:hidden;padding-bottom:1cqh}
-#bulle div{background:#14092bf2;color:#fff;border:2px solid #1fe0ff;border-radius:3.5cqw;padding:.55cqh 3cqw;font-weight:800;font-size:4.35cqw;line-height:1.15;text-align:center;max-width:100%;max-height:100%;overflow:hidden;overflow-wrap:anywhere;position:relative;box-shadow:0 0 18px #1fe0ff66,0 6px 24px #0008;animation:pop .28s ease-out}
+#bulle{left:35cqw;right:3cqw;top:28.7cqh;height:8.6cqh;display:flex;justify-content:center;align-items:flex-end;z-index:2;overflow:visible;padding-bottom:.45cqh}
+#bulle div{background:#14092bf2;color:#fff;border:2px solid #1fe0ff;border-radius:3.5cqw;padding:.45cqh 3cqw .55cqh;font-weight:800;font-size:4.35cqw;line-height:1.12;text-align:center;max-width:100%;max-height:100%;overflow:hidden;overflow-wrap:anywhere;white-space:normal;word-spacing:normal;position:relative;box-shadow:0 0 18px #1fe0ff66,0 6px 24px #0008;animation:pop .28s ease-out}
 #bulle div::after{content:"";position:absolute;left:58%;top:100%;border:1.5cqw solid transparent;border-bottom:0;border-top:.95cqh solid #1fe0ff}
-#bulle small{display:block;color:#ff8fc7;font-size:.7em;line-height:1.08;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:isolate}
+#bulle small{display:block;color:#ff8fc7;font-size:.62em;line-height:1.08;margin-bottom:.12cqh;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:isolate}
 #bulle .question{color:#ffd23f;text-shadow:0 0 10px #ffd23f88}
 #bulle .lu{font-style:italic;color:#b9a8e8}
 #attente{left:3cqw;right:3cqw;top:37.9cqh;height:8.1cqh;display:flex;flex-direction:column;justify-content:flex-start;gap:.35cqh;z-index:5}
 #attente div{background:#3a2a00f2;border:1px solid #ffd23f;border-radius:2.5cqw;padding:.35cqh 2.5cqw;font-size:min(3.25cqw,1.55cqh);font-weight:700;line-height:1.14;flex:1 1 0;min-height:0;overflow:hidden;overflow-wrap:anywhere;unicode-bidi:plaintext}
-#regles{position:absolute;left:3cqw;right:3cqw;top:37.9cqh;height:14.9cqh;z-index:3;display:none;flex-direction:column;justify-content:space-between;gap:.3cqh;background:#120830e6;border:2px solid #ffd23f;border-radius:3.5cqw;padding:.6cqh 3cqw;box-shadow:0 8px 30px #000a;animation:monte .25s;overflow:hidden}
+#regles{position:absolute;left:3cqw;right:3cqw;top:37.9cqh;height:19.6cqh;z-index:3;display:none;flex-direction:column;justify-content:flex-start;gap:.45cqh;background:#120830f8;overflow-y:auto;touch-action:pan-y;border:2px solid #ffd23f;border-radius:3.5cqw;padding:.6cqh 3cqw;box-shadow:0 8px 30px #000a;animation:monte .25s}
 #regles.ouvert{display:flex}
 #regles header{display:flex;justify-content:space-between;align-items:center;color:#ffd23f;font-weight:900;font-size:min(4.4cqw,2cqh);line-height:1}
-#fermerRegles{border:1px solid #ffffff66;background:#2a1a55;color:#fff;border-radius:2cqw;padding:.2cqh 2.5cqw;min-height:40px;font-size:min(3.2cqw,1.55cqh);font-weight:800}
+#fermerRegles{border:1px solid #ffffff66;background:#2a1a55;color:#fff;border-radius:2cqw;padding:.2cqh 2.5cqw;min-height:34px;font-size:min(3.2cqw,1.55cqh);font-weight:800}
 #regles ol{list-style:none;counter-reset:r;display:grid;grid-template-columns:1fr 1fr;gap:.25cqh 3cqw}
 #regles li{counter-increment:r;position:relative;padding-left:5.2cqw;font-size:min(3.15cqw,1.52cqh);font-weight:700;line-height:1.1;margin-top:.2cqh;overflow:hidden}
 #regles li::before{content:counter(r);position:absolute;left:0;top:0;width:min(4.2cqw,2.1cqh);height:min(4.2cqw,2.1cqh);border-radius:50%;background:#ff2d95;display:flex;align-items:center;justify-content:center;font-size:min(2.6cqw,1.35cqh);font-weight:900}
@@ -102,6 +103,7 @@ canvas{width:100%;height:100%;display:block}
 #tampon{left:14cqw;right:16cqw;top:50.3cqh;height:4.9cqh;display:none;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:min(7.2cqw,3.55cqh);line-height:1;z-index:6;white-space:nowrap;overflow:visible}
 #tampon span{display:inline-block;max-width:100%;border:.75cqw solid;border-radius:2cqw;padding:.25cqh 2.5cqw;transform:rotate(-5deg);background:#0b0520f2;box-shadow:0 0 20px currentColor;animation:frappe .3s ease-out;overflow:hidden;text-overflow:ellipsis}
 #banniere{left:3cqw;right:16cqw;top:55.8cqh;height:3.3cqh;display:none;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:min(5.6cqw,2.65cqh);line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:6;animation:pop .3s ease-out;text-shadow:0 0 6px #12062a,0 0 14px #12062a,2px 2px 0 #12062a,-2px 2px 0 #12062a}
+#cadre.regles-ouvertes #banniere{visibility:hidden}
 #carte,#consigne{left:3cqw;right:3cqw;top:59.7cqh;height:8.7cqh;background:#150b33f2;border:2px solid #7c4dff;border-radius:3cqw}
 #carte{padding:.45cqh 3cqw;display:none;overflow:hidden;animation:monte .3s}
 #carte b{display:block;color:#ffd23f;font-size:min(4cqw,1.95cqh);line-height:1.08;max-width:calc(100% - 12cqw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:isolate}
@@ -129,10 +131,10 @@ button{font:inherit;cursor:pointer}
 .cmd{background:#2a1a55;color:#fff;border:1px solid #7c4dff;border-radius:12px;padding:12px;font-weight:700;font-size:15px;min-height:46px}
 .cmd.fort{background:linear-gradient(90deg,#ff2d95,#7c4dff);border:0}.cmd.danger{border-color:#ff3355;color:#ff9aa9}.cmd:disabled{opacity:.5}
 #lancer{font-size:6cqw;width:80%;min-height:8cqh}
-#panneau{touch-action:pan-y;position:absolute;inset:auto 0 0 0;max-height:96%;overflow-y:auto;background:#0f0826f7;border-top:2px solid #7c4dff;border-radius:18px 18px 0 0;padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));display:none;z-index:8}
+#panneau{touch-action:pan-y;position:absolute;inset:auto 0 0 0;max-height:96%;overflow-y:auto;background:#0f0826;border-top:2px solid #7c4dff;box-shadow:0 -12px 40px #000c;border-radius:18px 18px 0 0;padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));display:none;z-index:8}
 #panneau.ouvert{display:block}
 .grille{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
-details{border:1px solid #ffffff22;border-radius:12px;padding:10px;margin-bottom:8px}
+details{border:1px solid #ffffff22;border-radius:12px;padding:10px;margin-bottom:8px;background:#150b33}
 summary{font-weight:800;min-height:44px;display:flex;align-items:center;cursor:pointer;color:#6fe8ff;text-shadow:0 0 8px #1fe0ff66}
 details p{font-size:13px;color:#bbd;margin:8px 0;line-height:1.45}
 label{display:block;font-size:13px;color:#bbd;margin:8px 0 4px}
@@ -141,7 +143,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
 #testVoix{width:100%;margin:6px 0 10px}
 .coche{display:flex;gap:10px;align-items:center;font-size:15px;color:#fff;min-height:44px}.coche input{width:22px;height:22px}
 .etat{font-size:13px;margin:8px 0;color:#9ff}
-#entetePanneau{position:sticky;top:-14px;z-index:2;background:#0f0826f7;padding:10px 0 6px;border-bottom:1px solid #7c4dff66;margin-bottom:10px}
+#entetePanneau{position:sticky;top:-14px;z-index:2;background:#0f0826;padding:10px 0 6px;border-bottom:1px solid #7c4dff66;margin-bottom:10px}
 #etatConnexion{font-size:15px;font-weight:800;color:#c9f6ff}
 .diagGrille{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
 .diagGrille div{background:#1b1140;border:1px solid #ffffff2a;border-radius:10px;padding:6px 2px;text-align:center;font-size:11px;color:#bbd;line-height:1.25}
@@ -155,9 +157,9 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
 #enseigne{top:5.6vh;height:3.5vh;font-size:min(7.7vw,3.35vh);line-height:3.5vh}
 #compteurs{top:9.3vh;height:4.1vh}#menu,#vip,#cadeau{top:13.5vh;height:4vh}
 #likes{top:17.7vh;height:2.8vh;font-size:min(3.7vw,1.72vh);line-height:calc(2.8vh - 4px)}
-#aide{top:20.9vh;height:3.8vh}#reactionMeme{top:43vh;height:7.5vh}
+#aide{top:20.9vh;height:3.8vh}#reactionMeme{top:43.6vh;height:6.6vh}
 #bulle{left:35vw;top:28.7vh;height:8.6vh}#abonnes{left:2vw;width:31vw;top:28.7vh;height:8.6vh}
-#attente{top:37.9vh;height:8.1vh}#regles{top:37.9vh;height:14.9vh}
+#attente{top:37.9vh;height:8.1vh}#regles{top:37.9vh;height:19.6vh}
 #enfile{top:46.6vh;height:3.1vh}#tampon{left:14vw;right:16vw;top:50.3vh;height:4.9vh}
 #banniere{top:55.8vh;height:3.3vh}#carte,#consigne{top:59.7vh;height:8.7vh}
 #bulle div{font-size:4.35vw}#carte p{font-size:4.25vw}
@@ -185,7 +187,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
   <div class="calque" id="cadeau"></div>
   <div class="calque" id="vip"></div>
   <div class="calque" id="reactionMeme"></div>
-  <div class="calque" id="likes"><i></i><span>❤️ 0 / 1000 → FÊTE</span></div>
+  <div class="calque" id="likes"><i></i><span><b class="coeur">❤️</b><span id="likesTexte">0 / 1000 → FÊTE</span></span></div>
   <div id="aide"><button id="comment" aria-expanded="false">❓ COMMENT JOUER ?</button><div id="rappel">ÉCRIS DANS LE CHAT<br>POUR TENTER D’ENTRER !</div></div>
   <section id="regles" aria-label="Règles du jeu">
     <header><span>COMMENT JOUER ?</span><button id="fermerRegles">✕ Fermer</button></header>
@@ -325,6 +327,6 @@ setTimeout(function () {
   if (roue && panneau) roue.onclick = function () { panneau.classList.toggle('ouvert'); };
 }, 10000);
 </script>
-<script type="module" src="jeu.js?v=15"></script>
+<script type="module" src="jeu.js?v=16"></script>
 </body>
 </html>

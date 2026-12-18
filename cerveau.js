@@ -237,7 +237,7 @@ const REPLIQUES_GAG = {
 // Extrait court et propre du message, pour que Marco réponde à CE spectateur.
 // Jamais pour un message masqué, insultant, de sécurité, de détresse ou de mineur.
 export function extraitPropre(message) {
-  const t = String(message || '').replace(/[\p{Extended_Pictographic}«»"<>]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const t = String(message || '').replace(/[\p{Extended_Pictographic}«»"<>_]/gu, ' ').replace(/\s+/g, ' ').trim(); // espaces toujours conservés/normalisés
   if (t.length <= 48) return t;
   const coupe = Array.from(t).slice(0, 48).join(''), espace = coupe.lastIndexOf(' ');
   return (espace > 20 ? coupe.slice(0, espace) : coupe).trim() + '…';
