@@ -6,16 +6,28 @@
 //
 // POUR AJOUTER UN MÈME : copier une ligne de la liste MEMES, changer « id », « nom » et « motif »,
 // puis mettre le fichier à côté de index.html (nom en minuscules) :
-//   meme-<id>.mov / .MOV / .mp4 / .MP4  (ou .webm) vidéo : seul son SON est joué, en priorité
-//   meme-<id>.mp3 / .m4a / .ogg / .wav  son
+//   meme-<id>.mp3 / .m4a  son léger, essayé en premier (décodage iOS le plus fiable)
+//   meme-<id>.mov / .MOV / .mp4 / .MP4  (ou .webm) vidéo : seul son SON est joué
 // Aucun bruitage de remplacement : sans fichier, le mème reste muet et le panneau le signale.
 
 // « motif » s'applique au message en minuscules, sans accents ni ponctuation.
+// Les gens écrivent rarement correctement dans le chat : chaque motif couvre
+// les fautes et variantes courantes (sussy, alo dou, dega dega, koi koubeh…),
+// en plus des répétitions de lettres. Garde-fou : les mots entiers seulement
+// (\b), pour ne pas déclencher sur une phrase normale qui contient un mot proche.
+const NOYAUX = {
+  'sus': String.raw`(?:su+s+|su+ss+y+|so+ss+)`,
+  'allo-doudou': String.raw`(?:a+l+o+ ?(?:mon |ma |le )?d+o+u+(?: ?d+o+u+)?|a+l+o+d+o+u+d+o+u+)`,
+  'degat': String.raw`dega+(?:ts?|s)?`,
+  'quoicoubeh': String.raw`(?:quoi|koi) ?(?:cou+|kou+|ku+) ?be+h*`,
+  'huss': String.raw`(?:hu+ss+|hu+s|ho+uss+|o+uss+)`,
+};
 export const MEMES = [
-  { id: 'sus', nom: 'SUS', motif: /\bsu+s+\b/ },
-  { id: 'allo-doudou', nom: 'Allô Doudou', motif: /\ba+l+o+ ?d+o+u+ ?d+o+u+\b/ },
-  { id: 'degat', nom: 'Dégât, dégât', motif: /\bdega+ts? ?dega+ts?\b/ },
-  { id: 'quoicoubeh', nom: 'QUOICOUBEH', motif: /\bquoi ?cou+ ?be+h*\b/ },
+  { id: 'sus', nom: 'SUS', motif: new RegExp(String.raw`\b${NOYAUX.sus}\b`) },
+  { id: 'allo-doudou', nom: 'Allô Doudou', motif: new RegExp(String.raw`\b${NOYAUX['allo-doudou']}\b`) },
+  { id: 'degat', nom: 'Dégât, dégât', motif: new RegExp(String.raw`\b${NOYAUX.degat}(?: ${NOYAUX.degat})?\b`) },
+  { id: 'quoicoubeh', nom: 'QUOICOUBEH', motif: new RegExp(String.raw`\b${NOYAUX.quoicoubeh}\b`) },
+  { id: 'huss', nom: 'Huss Huss Huss', motif: new RegExp(String.raw`\b${NOYAUX.huss}(?: ${NOYAUX.huss}){0,4}\b`) },
 ];
 
 const DUREE_MAX = 10000;      // aucun mème ne reste plus longtemps à l'écran
@@ -23,14 +35,24 @@ const PAUSE_ENTRE = 8000;     // respiration entre deux mèmes
 const REPOS_SPECTATEUR = 90000;
 
 export const normaliser = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-export const trouverMeme = message => { const t = normaliser(message); return MEMES.find(m => m.motif.test(t)) || null; };
-// Message qui ne contient QUE le déclencheur du mème (répétitions, ponctuation
-// et émojis ignorés) : ce n'est pas une demande d'entrée.
+export const trouverMeme = message => {
+  const t = normaliser(message);
+  const m = MEMES.find(x => x.motif.test(t));
+  if (m) return m;
+  // « doudou » tout seul : accepté en message seul uniquement. Dans une
+  // phrase (« je viens avec mon doudou »), c'est une vraie demande, pas un mème.
+  if (/^(d+o+u+d+o+u+)( d+o+u+d+o+u+)*$/.test(t)) return MEMES[1];
+  return null;
+};
+// Message qui ne contient QUE le déclencheur du mème (répétitions, ponctuation,
+// émojis et petits mots de remplissage ignorés) : ce n'est pas une demande
+// d'entrée. « c'est sus », « trop sus », « quel dégât » comptent comme seuls.
 const MOTIFS_SEULS = {
-  'sus': /^(su+s+)( su+s+)*$/,
-  'allo-doudou': /^(a+l+o+ ?d+o+u+ ?d+o+u+)( a+l+o+ ?d+o+u+ ?d+o+u+)*$/,
-  'degat': /^(dega+ts?)( dega+ts?)+$/, // le déclencheur est déjà doublé : au moins deux fois
-  'quoicoubeh': /^(quoi ?cou+ ?be+h*)( quoi ?cou+ ?be+h*)*$/,
+  'sus': new RegExp(String.raw`^(?:c est |trop |tres |vraiment |mdr |lol )*${NOYAUX.sus}(?: ${NOYAUX.sus})*$`),
+  'allo-doudou': new RegExp(String.raw`^(?:${NOYAUX['allo-doudou']}|d+o+u+d+o+u+)(?: (?:${NOYAUX['allo-doudou']}|d+o+u+d+o+u+))*$`),
+  'degat': new RegExp(String.raw`^(?:quel |quelle |oh )?${NOYAUX.degat}(?: ${NOYAUX.degat})*$`),
+  'quoicoubeh': new RegExp(String.raw`^${NOYAUX.quoicoubeh}(?: ${NOYAUX.quoicoubeh})*$`),
+  'huss': new RegExp(String.raw`^${NOYAUX.huss}(?: ${NOYAUX.huss}){0,4}$`), // huss répété 1 à 5 fois
 };
 export const memeSeul = message => { const t = normaliser(message); return MEMES.find(m => MOTIFS_SEULS[m.id].test(t)) || null; };
 
@@ -39,7 +61,12 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut =
   const dernier = new Map();         // id du mème -> heure du dernier passage
   const spectateurs = new Map();     // pseudo -> heure de son dernier mème JOUÉ
   let courant = null, attente = null, libreA = 0, minuteur = 0, minuteurAttente = 0;
-  const EXTENSIONS = ['mov', 'MOV', 'mp4', 'MP4', 'webm', 'mp3', 'm4a', 'ogg', 'wav']; // vidéos d'abord
+  // Diagnostic mèmes (panneau, aucune donnée personnelle) : ce qui a été
+  // détecté, joué, ou abandonné et pourquoi. Sert à comprendre un live muet.
+  const stats = { detectes: 0, joues: 0, attentes: 0, repos: 0, occupes: 0,
+    sansFichier: 0, muets: 0, expires: 0, audioBloque: 0, dernier: '' };
+  const noter = (m, quoi) => { stats.dernier = `${m.nom} : ${quoi} à ${new Date().toLocaleTimeString('fr-FR')}`; };
+  const EXTENSIONS = ['mp3', 'm4a', 'mov', 'MOV', 'mp4', 'MP4', 'webm', 'ogg', 'wav']; // sons légers d'abord : décodage iOS fiable, préchargement rapide
 
   // Requête bornée : un HEAD/GET qui pend ne bloque plus le préchargement.
   async function fetchBorne(url, options, delai) {
@@ -78,7 +105,7 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut =
         const a = new Audio();
         const lisible = await avecDelai(new Promise(ok => {
           a.onloadedmetadata = () => ok(true); a.onerror = () => ok(false);
-          a.preload = 'auto'; a.src = url;
+          a.preload = 'auto'; a.playsInline = true; a.src = url;
         }), 10000);
         if (lisible) {
           fichiers[m.id] = { url, lecteur: a, duree: a.duration || 0, essais,
@@ -108,7 +135,16 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut =
     finir(DUREE_MAX);
     try {
       if (f.tampon) {
-        const a = contexte(), gain = moi.sortie = a.createGain();
+        const a = contexte();
+        // iOS : un contexte suspendu (pas de geste, retour d'une autre app,
+        // interruption) joue en silence. On tente la reprise, et si elle
+        // échoue on le compte au diagnostic au lieu de faire semblant.
+        if (a.state && a.state !== 'running') {
+          try { await avecDelai(Promise.resolve(a.resume?.()), 800); } catch {}
+          if (a.state !== 'running') { stats.audioBloque++; noter(m, 'audio bloqué par iOS (contexte suspendu)'); finir(0); return true; }
+        }
+        stats.joues++; noter(m, 'son joué');
+        const gain = moi.sortie = a.createGain();
         gain.gain.value = Math.min(1.6, Math.max(0, volume())); // plafond anti-saturation
         gain.connect(a.destination); // sans cette connexion, le mème décodé est muet
         const s = moi.source = a.createBufferSource(); s.buffer = f.tampon; s.connect(gain); s.start();
@@ -119,9 +155,10 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut =
         l.volume = Math.min(1, Math.max(0, volume() / 1.6)); // aligné sur le plafond décodé 1,6
         l.currentTime = 0;
         l.onended = () => finir(200);
-        await l.play();
+        await l.play(); // iOS peut refuser hors geste utilisateur
+        stats.joues++; noter(m, 'son joué');
       } else finir(0);
-    } catch { finir(0); } // erreur audio : libération immédiate, pas 10 s de blocage
+    } catch { stats.audioBloque++; noter(m, 'lecture refusée par le navigateur'); finir(0); } // libération immédiate, pas 10 s de blocage
     return true;
   }
 
@@ -134,7 +171,7 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut =
     minuteurAttente = setTimeout(() => {
       if (!attente) return;
       if (courant) { programmerAttente(); return; }
-      if (!actif() || !sonActif() || Date.now() > attente.limite) { attente = null; return; }
+      if (!actif() || !sonActif() || Date.now() > attente.limite) { stats.expires++; noter(attente.m, 'abandonné en attente (Marco occupé trop longtemps)'); attente = null; return; }
       if (Date.now() >= libreA && peutJouer()) { const { m, pseudo } = attente; attente = null; jouer(m, pseudo); }
       else programmerAttente();
     }, reessai);
@@ -152,26 +189,50 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut =
   function lire(pseudo, message) {
     const m = actif() ? trouverMeme(message) : null;
     if (!m) return null;
+    stats.detectes++;
     const t = Date.now(), k = String(pseudo).toLowerCase();
-    if (t - (dernier.get(m.id) || 0) < repos()) return 'repos';
-    if (t - (spectateurs.get(k) || 0) < REPOS_SPECTATEUR) return 'repos';
-    if (courant?.m === m || attente?.m === m) return 'repos';
-    if (attente) return 'occupe';
+    if (t - (dernier.get(m.id) || 0) < repos() || t - (spectateurs.get(k) || 0) < REPOS_SPECTATEUR
+        || courant?.m === m || attente?.m === m) { stats.repos++; noter(m, 'détecté mais en repos anti-spam'); return 'repos'; }
+    if (attente) { stats.occupes++; noter(m, 'détecté mais un autre mème attendait'); return 'occupe'; }
     if (!jouable(m)) { // pas de fichier : Marco réagira verbalement, anti-spam du mème consommé
-      dernier.set(m.id, t);
+      dernier.set(m.id, t); stats.sansFichier++; noter(m, 'détecté mais fichier pas prêt/absent');
       return 'sansfichier';
     }
-    if (!sonActif()) { dernier.set(m.id, t); return 'muet'; } // réaction de Marco, aucun blocage audio
+    if (!sonActif()) { dernier.set(m.id, t); stats.muets++; noter(m, 'détecté mais bruitages coupés'); return 'muet'; } // réaction de Marco, aucun blocage audio
     const limite = t + Math.min(12000, attenteMax + PAUSE_ENTRE);
     if (courant || !peutJouer() || t < libreA) {
       attente = { m, pseudo, limite: Math.min(limite, Math.max(t + attenteMax, libreA)) };
+      stats.attentes++; noter(m, 'en attente de la fin de phrase de Marco');
       programmerAttente(); return 'attente';
     }
     jouer(m, pseudo); return 'joue';
   }
 
+  // À appeler sur un geste utilisateur (tap « Ouvrir la boîte », toucher
+  // l'écran) et au retour au premier plan : débloque le contexte audio et
+  // les lecteurs de secours sur iOS, où un play() hors geste est refusé.
+  async function debloquer() {
+    try {
+      const a = contexte();
+      if (a.state && a.state !== 'running') await avecDelai(Promise.resolve(a.resume?.()), 800).catch(() => {});
+      if (a.createBuffer && a.createBufferSource && a.destination) {
+        const src = a.createBufferSource();
+        src.buffer = a.createBuffer(1, 1, a.sampleRate || 44100);
+        src.connect(a.destination); src.start();
+      }
+    } catch {}
+    for (const f of Object.values(fichiers)) {
+      if (!f.lecteur || courant?.lecteur === f.lecteur) continue;
+      try {
+        f.lecteur.muted = true;
+        await avecDelai(Promise.resolve(f.lecteur.play()), 800);
+        f.lecteur.pause(); f.lecteur.currentTime = 0; f.lecteur.muted = false;
+      } catch { try { f.lecteur.muted = false; } catch {} }
+    }
+  }
   return {
-    lire, precharger,
+    lire, precharger, debloquer,
+    get stats() { return { ...stats }; },
     tester(id) {
       const m = MEMES.find(x => x.id === id);
       if (!m || !jouable(m) || !actif() || !sonActif()) return false; // cohérent avec les interrupteurs
@@ -193,6 +254,9 @@ export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut =
       if (f.essais?.length && jouable(m)) lignes.push(`  (essayé avant : ${f.essais.join(', ')})`);
       if (f.avertissement) lignes.push(f.avertissement);
       return lignes;
-    }),
+    }).concat([
+      `Diagnostic mèmes : ${stats.detectes} détecté(s) · ${stats.joues} son(s) joué(s) · ${stats.attentes} en attente · ${stats.repos} en repos anti-spam · ${stats.occupes} occupé(s) · ${stats.sansFichier} sans fichier · ${stats.muets} muet(s) · ${stats.expires} expiré(s) · ${stats.audioBloque} audio bloqué`,
+      stats.dernier ? `Dernier mème : ${stats.dernier}` : 'Dernier mème : aucun pour le moment',
+    ]),
   };
 }

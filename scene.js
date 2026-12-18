@@ -162,6 +162,37 @@ const POSES_STATIQUES = {
 };
 const HUMEURS = { neutre: [0, 0, 1, 1], content: [.02, -.12, 1.5, 1], fache: [-.02, .38, 1.1, 1], surpris: [.04, -.05, .7, 3], doute: [0, 0, .8, 1], triste: [.01, -.3, .9, 1] };
 
+/* Danse synchronisée : Marco et l'invité partagent la même phase, donc
+   rebonds et bras tombent exactement ensemble. Une seule danse à la fois ;
+   à la fin (ou si une nouvelle danse remplace l'ancienne), chacun retrouve
+   sa pose, son humeur et sa phase d'avant — sauf si le déroulement du jeu
+   a déjà changé sa pose entre-temps (verdict, gag…), qu'on ne pirate pas. */
+export function creerGestionDanse({ programmer = setTimeout, annuler = clearTimeout } = {}) {
+  let active = null;
+  function restaurer() {
+    if (!active) return;
+    for (const e of active.entrees) {
+      if (e.p.cible === 'danse') e.p.cible = e.cible;
+      if (e.p.humeur === 'content') e.p.humeur = e.humeur;
+      e.p.phase = e.phase;
+    }
+    active = null;
+  }
+  function lancer(persos, duree = 5) {
+    arreter();
+    const entrees = [...new Set((persos || []).filter(Boolean))]
+      .map(p => ({ p, cible: p.cible, humeur: p.humeur, phase: p.phase }));
+    if (!entrees.length) return 0;
+    const phase = entrees[0].phase;
+    for (const e of entrees) { e.p.phase = phase; e.p.cible = 'danse'; e.p.humeur = 'content'; }
+    const jeton = {};
+    active = { jeton, entrees, minuteur: programmer(() => { if (active?.jeton === jeton) restaurer(); }, Math.max(0, duree) * 1000) };
+    return entrees.length;
+  }
+  function arreter() { if (active) annuler(active.minuteur); restaurer(); }
+  return { lancer, arreter, get active() { return !!active; } };
+}
+
 function animerPerso(p, t, dt) {
   const k = 1 - Math.exp(-dt * 11), pose = (POSES[p.cible] || POSES.repos)(t + p.phase), a = p.pose;
   for (const n in BASE) {
@@ -407,6 +438,7 @@ export function creerScene(canvas) {
 
   const faceVideur = 1.05, porteOuverte = { v: 0 };
   let secousse = 0, fete = 0;
+  const gestionDanse = creerGestionDanse();
   const api = {
     arrivant, retirer, aller, attendre, anime, pluie,
     placer(p, i, vitesse) { const [x, z] = FILE[Math.min(i, FILE.length - 1)]; return aller(p, x, z, vitesse, 'marche', 2.5); },
@@ -460,6 +492,13 @@ export function creerScene(canvas) {
     },
     emote(pose, humeur, d) { const g = generationScene; videur.cible = pose; videur.humeur = humeur; return attendre(d).then(() => { if (g === generationScene && videur.cible === pose) { videur.cible = 'crois'; videur.humeur = 'neutre'; } }); },
     feteGenerale(d = 5) { fete = d; },
+    // Marco danse avec les invités donnés, en rythme, puis tout le monde
+    // retrouve sa pose. Notes et confettis légers, sans bloquer la file.
+    danserAvec(persos = [], duree = 5) {
+      const n = gestionDanse.lancer([videur, ...(persos || [])], duree);
+      if (n) { envol('🎶', 7, 0, 1.9, .4, 1.2); pluie(24, 0, 3, .4); }
+      return n;
+    },
     get fps() { return fps; }, get ratio() { return ratio; }, get contextePerdu() { return contextePerdu; }, videur,
     portes(ouvert) { porteOuverte.v = ouvert ? 1 : 0; },
     infos: () => ({ appels: rendu.info.render.calls, triangles: rendu.info.render.triangles }),
@@ -607,6 +646,7 @@ export function creerScene(canvas) {
     // Marco/portes/effets reviennent au repos, sans pirater la suite.
     annuler() {
       generationScene++;
+      gestionDanse.arreter();
       for (const x of [...taches]) { taches.delete(x); x.fin(); }
       for (const p of acteurs) p.jeton = (p.jeton || 0) + 1;
       videur.cible = 'crois'; videur.humeur = 'neutre'; videur.parle = 0;

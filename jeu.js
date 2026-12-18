@@ -1,7 +1,7 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
-import { creerScene } from './scene.js?v=6';
+import { creerScene } from './scene.js?v=7';
 import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite } from './cerveau.js?v=7';
-import { MEMES, creerMemes, memeSeul } from './memes.js?v=9';
+import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=12';
 
 const $ = id => document.getElementById(id);
 const lire = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
@@ -125,7 +125,7 @@ function sceneDegradee() {
     parler: rien, accepter: () => delai(.4), refuser: () => delai(.4), jeter: () => delai(.4),
     demanderPreuve: () => delai(.4), gag: () => delai(.4), tic: () => delai(.3),
     emote: () => delai(.2), feteGenerale: rien, pluie: rien, marquer: rien,
-    effetCadeau: rien, zoom: rien, portes: rien, annuler: rien,
+    effetCadeau: rien, zoom: rien, portes: rien, annuler: rien, danserAvec: rien,
     infos: () => ({ appels: 0, triangles: 0 }),
   };
 }
@@ -572,17 +572,93 @@ const REACTIONS_MEME = {
   'allo-doudou': ['Allô doudou ? Ici c’est le Paradis, pas la garderie.', 'Allô doudou… ton doudou n’est pas sur la liste.', 'Allô doudou ? Marco écoute, mais Marco ne câline pas.'],
   'degat': ['Dégât, dégât ? Pas dans ma boîte !', 'Dégât, dégât… je surveille les verres, moi.', 'Dégât, dégât ? Le seul dégât ici, c’est ton style.'],
   'quoicoubeh': ['Quoicoubeh ?! …Bien joué, mais ça ne fait pas entrer.', 'Quoicoubeh ! Je l’ai dit, je suis tombé dedans.', 'Quoicoubeh… ok, celle-là elle passe. Toi, on verra.'],
+  'huss': ['Huss ! Huss ! Huss ! Ça, c’est l’énergie du Paradis !', 'Huss, huss, huss ! Tout le monde danse, même moi !', 'Huss ! On sent la foule qui chauffe, là !'],
 };
-const ETIQUETTES_MEME = { 'sus': '👀 SUS !', 'allo-doudou': '📞 ALLÔ DOUDOU !', 'degat': '💥 DÉGÂT, DÉGÂT !', 'quoicoubeh': '🤔 QUOICOUBEH !' };
-let minuteurReaction = 0;
-function reactionMeme(m, nom) {
+const ETIQUETTES_MEME = { 'sus': '👀 SUS !', 'allo-doudou': '📞 ALLÔ DOUDOU !', 'degat': '💥 DÉGÂT, DÉGÂT !', 'quoicoubeh': '🤔 QUOICOUBEH !', 'huss': '🔥 HUSS ! HUSS ! HUSS !' };
+let minuteurReaction = 0, derniereReactionParlee = 0;
+/* Danse synchronisée : quand un mème ou une fête se déclenche, l'auteur du
+   message danse avec Marco. S'il est déjà dans la scène (devant Marco ou en
+   file), c'est son personnage qui danse sur place, sans toucher à son
+   déroulement ni à la file. Sinon un invité temporaire entre en dansant à
+   côté de Marco, puis repart : ni entrée, ni compteur, ni place en file.
+   Une seule danse d'invité à la fois : un nouveau mème remplace proprement
+   l'ancien. Jamais de danse pour un cas sécurité/masqué/détresse/mineur. */
+let danseInvite = null;
+function retirerInviteDanse(d) {
+  if (d?.temporaire && d.perso) { try { scene.retirer(d.perso); } catch {} }
+}
+function arreterDanseInvite() {
+  if (!danseInvite) return;
+  const d = danseInvite; danseInvite = null; retirerInviteDanse(d);
+}
+function danserAvecInvite(nom, duree = 5) {
+  if (!lance || pause || !nom) return false;
+  const k = String(nom).toLowerCase();
+  if (estSecuriteRecente(k)) return false;
+  const concerne = presence(k);
+  if (concerne && visiteurSecurite(concerne)) return false;
+  arreterDanseInvite();
+  const jeton = {};
+  let perso = concerne?.perso || null, temporaire = false;
+  if (!perso) {
+    temporaire = true;
+    try { perso = scene.arrivant(nom, [-1.9, 1.5]); } catch { perso = null; }
+  }
+  danseInvite = { nom, k, perso, temporaire, jeton };
+  if (temporaire && perso) {
+    // À côté de Marco ; si un visiteur est déjà devant lui, l'invité danse
+    // un peu plus à gauche, sans le pousser ni le faire disparaître.
+    const [x, z] = courant ? [-1.12, .72] : [-.5, .42];
+    try {
+      scene.aller(perso, x, z, 2.4, 'danse', .35)
+        .then(() => { if (danseInvite?.jeton === jeton) perso.cible = 'danse'; })
+        .catch(() => {});
+    } catch {}
+  }
+  try { scene.danserAvec(perso ? [perso] : [], duree); } catch {}
+  setTimeout(() => {
+    if (danseInvite?.jeton !== jeton) return;
+    const d = danseInvite; danseInvite = null;
+    if (d.temporaire && d.perso) {
+      try {
+        scene.aller(d.perso, -2.9, 1.7, 2.6, 'danse')
+          .then(() => { try { scene.retirer(d.perso); } catch {} })
+          .catch(() => retirerInviteDanse(d));
+      } catch { retirerInviteDanse(d); }
+      try { ranger(); } catch {}
+    }
+  }, duree * 1000);
+  return true;
+}
+// Fête sans auteur unique (palier de likes) : Marco danse avec le visiteur
+// devant lui s'il est sain, sinon avec les visiteurs visibles de la file.
+function danserFete(duree = 5) {
+  if (!lance || pause) return false;
+  arreterDanseInvite();
+  const persos = courant?.perso && !visiteurSecurite(courant)
+    ? [courant.perso]
+    : file.filter(v => v.perso && !visiteurSecurite(v)).slice(0, 3).map(v => v.perso);
+  try { scene.danserAvec(persos, duree); } catch {}
+  return true;
+}
+
+// Réaction TOUJOURS visible (étiquette néon 5 s) dès qu'un mème est détecté,
+// même en repos anti-spam ou si le son est bloqué : en vrai live, un mème ne
+// doit jamais passer sans rien à l'écran. La phrase parlée est limitée à une
+// toutes les 8 s pour ne pas noyer les verdicts sous le spam de mèmes.
+function reactionMeme(m, nom, parler = true, danser = true) {
   const texte = hasard(REACTIONS_MEME[m.id] || ['Je t’ai entendu !']);
   const z = $('reactionMeme'); // réaction visible même si Marco est en plein verdict
   z.replaceChildren(document.createTextNode(ETIQUETTES_MEME[m.id] || m.nom), el('small', '', '@' + nom));
+  z.classList.remove('visible'); void z.offsetWidth; // relance l'animation d'apparition
   z.classList.add('visible');
   clearTimeout(minuteurReaction);
-  minuteurReaction = setTimeout(() => z.classList.remove('visible'), 3500);
-  if (!courant && !arbitre.occupe) bulle(texte, nom, 3500, true);
+  minuteurReaction = setTimeout(() => z.classList.remove('visible'), 5000);
+  if (danser) danserAvecInvite(nom, 5); // Marco et l'auteur dansent pendant l'étiquette
+  try { majFichiers(); } catch {} // diagnostic mèmes à jour dans le panneau
+  if (!parler || Date.now() - derniereReactionParlee < 8000) return;
+  derniereReactionParlee = Date.now();
+  if (!courant && !arbitre.occupe) bulle(texte, nom, 5000, true);
   dire(texte, 1, true, false, PRIO.meme, { visiteur: nom.toLowerCase() }); // via l'arbitre : ne coupe ni verdict ni cadeau
 }
 
@@ -752,6 +828,7 @@ function ranger() {
     $('enfile').classList.toggle('visible', !!texteEnfile);
   }
   file.forEach((v, i) => {
+    if (danseInvite?.temporaire && danseInvite.k === v.k) return; // il danse devant Marco, pas de doublon en file
     try {
       if (i < VISIBLES) {
         if (!v.perso) { v.perso = scene.arrivant(v.nom); v.rang = -1; }
@@ -792,9 +869,9 @@ function ajouterMessage(nom, message, photo) {
   const seul = candidat && !grossier(message) ? candidat : null;
   if (seul) {
     if (pause) return; // en pause, un mème seul ne devient pas une demande d'entrée
-    const r = memes.lire(nom, message);
-    if (r === 'joue' || r === 'attente' || r === 'sansfichier' || r === 'muet') { stats.messages++; reactionMeme(seul, nom); }
-    return; // ni file, ni verdict, ni entrée ; en repos/anti-spam, pas de réaction non plus
+    memes.lire(nom, message);
+    stats.messages++; reactionMeme(seul, nom); // étiquette toujours, même en repos/occupé
+    return; // ni file, ni verdict, ni entrée
   }
   const attendu = enPreuve.get(k);
   if (attendu) { // réponse à la preuve : prioritaire, même pendant l'animation ou la pause
@@ -821,7 +898,14 @@ function ajouterMessage(nom, message, photo) {
   if (!deja && !aVip && file.length >= MAX_FILE) { stats.ignores++; return; } // plein : ignoré, pas « message »
   const analyse = analyserMessage(message);
   if (analyse.sensible) noterSecurite(k);
-  if (!analyse.masque && !pause) memes.lire(nom, message);
+  if (!analyse.masque && !pause) {
+    // Mème dans une vraie demande : le son part comme avant, et l'étiquette
+    // s'affiche aussi (sans phrase en plus, le verdict de Marco arrive).
+    const rm = memes.lire(nom, message);
+    if (rm === 'joue' || rm === 'attente' || rm === 'sansfichier' || rm === 'muet') {
+      const mm = trouverMeme(message); if (mm) reactionMeme(mm, nom, false, !analyse.sensible);
+    }
+  }
   if (deja) {
     // Réécriture : ancienneté et photo réinitialisées, exemption réévaluée
     // (plus de cache collant), verdict à refaire.
@@ -1132,7 +1216,7 @@ function abandonner(viderFile) {
   // et annonces cadeaux payées (niveaux 1/2/3) sont conservés.
   // Vider : action explicite de Mehdi, tout est effacé, annonces payées
   // en attente comprises (elles ne recréeront aucun VIP après coup).
-  generation++; arbitre.vider(); memes.arreter();
+  generation++; arbitre.vider(); memes.arreter(); arreterDanseInvite();
   const sur = fn => { try { fn(); } catch {} };
   clearTimeout(minuteurBulle); clearTimeout(minuteurReaction);
   $('reactionMeme').classList.remove('visible');
@@ -1239,7 +1323,8 @@ function annoncer() {
     sur(() => scene.effetCadeau(c.niveau)); eclair(['#ff4d9d', '#ffd23f', '#ffffff'][c.niveau - 1]);
     if (c.niveau === 3) {
       phrase = hasard([`TOURNÉE GÉNÉRALE ! Merci ${c.nom} ! Tout le monde entre !`, `${c.nom} est le roi de la nuit ! Ouvrez les portes !`]);
-      sur(() => { scene.feteGenerale(8); scene.pluie(200, 0, 3.5, .5); if (!courant) scene.emote('danse', 'content', 6); scene.portes?.(true); });
+      sur(() => { scene.feteGenerale(8); scene.pluie(200, 0, 3.5, .5); scene.portes?.(true); });
+      if (!c.securite) danserAvecInvite(c.nom, 6); // le donateur danse avec Marco
       const tous = [], restants = [];
       for (const v of file) (visiteurSecurite(v) ? restants : tous).push(v);
       file.length = 0; file.push(...restants); // les cas de sécurité restent en file, Marco les jugera normalement
@@ -1278,7 +1363,8 @@ function annoncer() {
         }
       } else {
         phrase = hasard([`${c.nom}, tapis rouge ! Tu passes en VIP !`, `Oh ! ${c.nom} régale. Entrée VIP immédiate !`]);
-        sur(() => { scene.feteGenerale(3); if (!courant) scene.emote('salut', 'content', 2.5); });
+        sur(() => { scene.feteGenerale(3); });
+        danserAvecInvite(c.nom, 4); // tapis rouge : le donateur danse avec Marco
         const verdictVip = { d: 'oui', replique: 'Pour un VIP comme toi ? La porte est ouverte.', gag: 'aucun' };
         if (!concerne) {
           file.unshift({ nom: c.nom, k: c.cle, message: c.cadeau || '🎁', vip: true, prioritaire: true, arrivee: Date.now(), verdict: verdictVip, verdictCadeau: true });
@@ -1327,7 +1413,7 @@ function feteLikesSiDue() {
   const jeton = banniere('OBJECTIF LIKES : C’EST LA FÊTE !', '#ff6fb5');
   $('likes').classList?.add('palier');
   setTimeout(() => $('likes').classList?.remove('palier'), 850);
-  if (!courant) scene.emote('danse', 'content', 5);
+  danserFete(5); // Marco + visiteur/file dansent la fête des likes
   clearTimeout(minuteurBanniereLikes);
   // M3 : n'efface que sa propre bannière, jamais le verdict suivant.
   minuteurBanniereLikes = setTimeout(() => { if (jeton === jetonBanniere && !courant) banniere(''); }, 3500);
@@ -1591,7 +1677,7 @@ document.addEventListener('visibilitychange', () => {
   const duree = cacheDepuis ? Date.now() - cacheDepuis : 0; cacheDepuis = 0;
   veille(); reconnecter();
   if (!lance) return;
-  ctx();
+  ctx(); memes.debloquer(); // retour de TikTok/appel : iOS a pu suspendre l'audio
   if (duree > 5000 && !pause) { // échéances décalées : pas d'expiration en masse au retour
     for (const v of file) v.arrivee = (v.arrivee || Date.now()) + duree;
     for (const c of fileCadeaux) c.t += duree;
@@ -1643,7 +1729,7 @@ const actions = {
       // Gel : phrase et mème coupés, expirations file/preuves suspendues,
       // cadeaux comptés mais annonces/effets différés, dire() bloqué.
       pauseDebut = Date.now();
-      arbitre.vider(); memes.arreter();
+      arbitre.vider(); memes.arreter(); arreterDanseInvite();
       clearTimeout(minuteurReaction); $('reactionMeme').classList.remove('visible');
       clearTimeout(minuteurBulle); bulleEnAttente = null;
       for (const v of enPreuve.values()) {
@@ -1778,7 +1864,10 @@ for (const m of MEMES) {
     if (!exigerLancement()) return;
     if (!cfg.memes) { $('fichiersMemes').textContent = 'Mèmes désactivés : coche « Mèmes activés » pour les tester.'; return; }
     if (!cfg.sons) { $('fichiersMemes').textContent = 'Bruitages coupés : réactive « Bruitages » pour entendre le mème.'; return; }
-    if (memes.tester(m.id)) $('panneau').classList.remove('ouvert'); else majFichiers();
+    // Le bouton test montre aussi l'animation, comme en vrai live :
+    // avant, seul le son partait, sans rien à l'écran.
+    if (memes.tester(m.id)) { $('panneau').classList.remove('ouvert'); reactionMeme(m, 'mode test'); }
+    else majFichiers();
   };
   $('testMemes').append(b);
 }
@@ -1806,9 +1895,9 @@ $('comment').onclick = () => regles(!$('regles').classList.contains('ouvert'));
 $('regles').onclick = () => regles(false); // toucher le panneau (ou ✕) le ferme
 setInterval(() => { if (cfg.regles && lance && !pause && !courant && !enPreuve.size) regles(true, 15000); }, 180000);
 
-addEventListener('pointerdown', () => { if (lance) ctx(); });
+addEventListener('pointerdown', () => { if (lance) { ctx(); memes.debloquer(); } }); // geste = déblocage audio iOS
 $('lancer').onclick = () => {
-  pleinEcran(); lance = true; majLikes(); feteLikesSiDue(); programmerRappels(); $('accueil').remove(); ctx(); veille(); musique();
+  pleinEcran(); lance = true; majLikes(); feteLikesSiDue(); programmerRappels(); $('accueil').remove(); ctx(); memes.debloquer(); veille(); musique();
   bulle('Bonsoir ! Qui veut entrer ?', null, 5000); dire('Bonsoir ! Qui veut entrer ?'); try { scene.emote('salut', 'content', 2.5); } catch {}
   if (lire('tlm_pseudo', '') && lire('tlm_cle', '')) connecter();
 };
