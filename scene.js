@@ -1,4 +1,4 @@
-// Scène animée « ultime » (version 23, visiteurs matérialisés) : hybride propre inspiré des lives
+// Scène animée « ultime » (version 24, plein écran iPhone) : hybride propre inspiré des lives
 // concurrents (guichet du videur à droite avec boutons rouge/vert, visiteur
 // qui marche, pleure recalé, entre par la porte accepté, éjecté au ressort
 // refusé, caméra plan large / zoom verdict) SANS copier leur identité :
@@ -6,7 +6,7 @@
 // nos visiteurs bloc stylisés. Même API que la scène v21 : moteur, phrases,
 // mèmes, voix et sécurité inchangés. Cible iPhone 16 Pro Max, cadre 9:16,
 // zones sûres TikTok, long live, descente qualité auto.
-export const VERSION_SCENE = 14; // aligné sur l'import scene.js?v=14 de jeu.js
+export const VERSION_SCENE = 15; // aligné sur l'import scene.js?v=15 de jeu.js
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const borne = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -116,7 +116,7 @@ const FILE = [[1.38, 0.36], [1.95, 0.08], [2.45, -0.16], [2.88, -0.38], [3.22, -
 export function creerScene(canvas) {
   let ctx = canvas.getContext('2d', { alpha: false }); // échangeable pour le cache statique
   if (!ctx) throw new Error('Canvas 2D indisponible');
-  let W = 0, H = 0, ratio = 2, ratioMax = 3, fps = 60, niveauDegrade = 0;
+  let W = 0, H = 0, HFULL = 0, OY = 0, ratio = 2, ratioMax = 3, fps = 60, niveauDegrade = 0; // H design 9:16, HFULL pleine hauteur, OY décalage scène
   let batterieFaible = false, contextePerdu = false;
   try { navigator.getBattery?.().then(b => { const maj = () => batterieFaible = !b.charging && b.level < .25; maj(); b.addEventListener?.('levelchange', maj); b.addEventListener?.('chargingchange', maj); }).catch(() => {}); } catch {}
 
@@ -124,7 +124,7 @@ export function creerScene(canvas) {
   const images = {};
   for (const nom of ['fond-club', 'marco-neutre', 'marco-oui', 'marco-non', 'visiteurs']) {
     const im = new Image(); im.decoding = 'async';
-    im.src = new URL('./' + nom + '.webp?v=23', import.meta.url).href;
+    im.src = new URL('./' + nom + '.webp?v=24', import.meta.url).href;
     images[nom] = im;
   }
   const prete = im => im && im.complete && im.naturalWidth > 0;
@@ -399,15 +399,60 @@ export function creerScene(canvas) {
   }
 
   function dessinerFondStatique() {
-    ctx.fillStyle = '#170a30'; ctx.fillRect(-W * .2, -H * .2, W * 1.4, H * 1.4);
+    // Pleine hauteur réelle : le décor remplit tout l'écran, aucune bande
+    // vide. La scène design 9:16 (H) est décalée de OY ; au-dessus, marbre
+    // sombre néon prolongé ; en dessous, tapis rouge et marbre prolongés
+    // jusqu'au bas de l'écran, sans déformer Marco, la porte ni la file.
+    const hautExt = -OY - H * .02, basExt = H + (HFULL - H - OY) + H * .02;
+    const gExt = ctx.createLinearGradient(0, hautExt, 0, basExt);
+    gExt.addColorStop(0, '#1d0b38'); gExt.addColorStop(.25, '#170a30');
+    gExt.addColorStop(.8, '#140826'); gExt.addColorStop(1, '#0d051e');
+    ctx.fillStyle = gExt; ctx.fillRect(-W * .2, hautExt, W * 1.4, basExt - hautExt);
+    // Reflets néon verticaux dans les prolongements haut et bas.
+    for (const [fx, coul] of [[.06, '255,45,149'], [.16, '255,190,60'], [.84, '255,190,60'], [.94, '255,45,149']]) {
+      const gr = ctx.createLinearGradient(W * fx - W * .03, 0, W * fx + W * .03, 0);
+      gr.addColorStop(0, `rgba(${coul},0)`); gr.addColorStop(.5, `rgba(${coul},.20)`); gr.addColorStop(1, `rgba(${coul},0)`);
+      ctx.fillStyle = gr; ctx.fillRect(W * fx - W * .03, hautExt, W * .06, basExt - hautExt);
+    }
     const im = images['fond-club'];
     if (prete(im)) {
       const zoomF = 1.02, w = W * zoomF, h = H * zoomF;
+      if (OY > 4) {
+        // Façade marbre prolongée vers le haut (tranche supérieure du décor
+        // étirée en douceur) : aucune couture, aucun bandeau vide en haut.
+        // Miroir vertical de la tranche supérieure : jonction invisible
+        // avec le haut du décor, façade qui continue jusqu'en haut.
+        ctx.save();
+        ctx.translate(0, H * .056); ctx.scale(1, -1);
+        ctx.drawImage(im, 0, 0, im.naturalWidth, im.naturalHeight * .055,
+          (W - w) / 2, H * .028, w, H * .028 - hautExt);
+        ctx.restore();
+        const gv = ctx.createLinearGradient(0, hautExt, 0, H * .028);
+        gv.addColorStop(0, 'rgba(13,5,30,.65)'); gv.addColorStop(1, 'rgba(13,5,30,0)');
+        ctx.fillStyle = gv; ctx.fillRect((W - w) / 2, hautExt, w, H * .028 - hautExt);
+      }
       ctx.drawImage(im, (W - w) / 2, H * .028, w, h);
+      if (basExt > H * 1.04) {
+        // Tapis rouge prolongé en perspective jusqu'au bas de l'écran.
+        const y0 = H * 1.02, gt = ctx.createLinearGradient(0, y0, 0, basExt);
+        gt.addColorStop(0, '#8e0f2e'); gt.addColorStop(.5, '#6d0a24'); gt.addColorStop(1, '#42061a');
+        ctx.fillStyle = gt;
+        ctx.beginPath();
+        ctx.moveTo(W * .085, y0); ctx.lineTo(W * .915, y0);
+        ctx.lineTo(W * 1.06, basExt); ctx.lineTo(W * -.06, basExt);
+        ctx.closePath(); ctx.fill();
+        const gs = ctx.createLinearGradient(W * .3, 0, W * .7, 0);
+        gs.addColorStop(0, 'rgba(255,120,150,0)'); gs.addColorStop(.5, 'rgba(255,150,170,.16)'); gs.addColorStop(1, 'rgba(255,120,150,0)');
+        ctx.fillStyle = gs;
+        ctx.beginPath();
+        ctx.moveTo(W * .30, y0); ctx.lineTo(W * .70, y0);
+        ctx.lineTo(W * .82, basExt); ctx.lineTo(W * .18, basExt);
+        ctx.closePath(); ctx.fill();
+      }
     } else {
       const g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, '#24103f'); g.addColorStop(.6, '#170a30'); g.addColorStop(1, '#12072a');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = g; ctx.fillRect(0, -OY, W, HFULL);
     }
   }
   function dessinerFondDynamique(t) {
@@ -1457,7 +1502,7 @@ export function creerScene(canvas) {
       dernierW = w; dernierH = h; dernierRatio = ratio;
       canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
     }
-    W = canvas.width; H = canvas.height;
+    W = canvas.width; HFULL = canvas.height; H = Math.min(HFULL, W * 16 / 9); OY = (HFULL - H) * .38;
   }
   addEventListener('resize', taille); taille();
 
@@ -1468,7 +1513,9 @@ export function creerScene(canvas) {
     if (!cacheStatique) cacheStatique = document.createElement('canvas');
     cacheStatique.width = W; cacheStatique.height = H;
     const vrai = ctx; ctx = cacheStatique.getContext('2d');
+    ctx.save(); ctx.translate(0, OY);
     dessinerFondStatique(); dessinerCordons(); dessinerGuichetFond(0);
+    ctx.restore();
     ctx = vrai; cacheW = W; cacheH = H; cacheFondPrete = prete(images['fond-club']);
   }
   let t = 0, avant = performance.now(), mesure = 0, nbImages = 0, etatQualite = { rapides: 0, repos: 0 };
@@ -1503,7 +1550,7 @@ export function creerScene(canvas) {
     plan += (planVise - plan) * (1 - Math.exp(-dt * 3.4)); // mouvements caméra doux
     taille();
     if (!W || !H) return;
-    ctx.save();
+    ctx.save(); ctx.translate(0, OY);
     if (secousse > 0) { secousse = Math.max(0, secousse - dt); ctx.translate((Math.random() - .5) * secousse * W * .02, (Math.random() - .5) * secousse * H * .012); }
     /* Caméra cinématique globale : plan large d'attente (léger travelling),
        zoom/pan vers visiteur + guichet au verdict, retour large ensuite. */
@@ -1514,7 +1561,7 @@ export function creerScene(canvas) {
     ctx.scale(echelleCam, echelleCam);
     ctx.translate(-foyerX, -foyerY);
     if (!cacheStatique || cacheW !== W || cacheH !== H || (!cacheFondPrete && prete(images['fond-club']))) rendreCache();
-    ctx.drawImage(cacheStatique, 0, 0, W, H);
+    ctx.drawImage(cacheStatique, 0, -OY, W, HFULL);
     dessinerFondDynamique(t);
     dessinerPorte(t);
     const tries = [...acteurs].sort((a, b) => a.racine.position.z - b.racine.position.z);
@@ -1527,9 +1574,9 @@ export function creerScene(canvas) {
     dessinerEffets(t, dt);
     ctx.restore();
     // Vignette cinéma légère (hors caméra).
-    const v = ctx.createRadialGradient(W / 2, H * .45, H * .3, W / 2, H * .5, H * .85);
+    const v = ctx.createRadialGradient(W / 2, HFULL * .45, HFULL * .3, W / 2, HFULL * .5, HFULL * .85);
     v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(5,2,15,.40)');
-    ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = v; ctx.fillRect(0, 0, W, HFULL);
   }
   requestAnimationFrame(boucle);
   return api;
