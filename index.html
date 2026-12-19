@@ -16,8 +16,8 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{background:#170a30}
-html,body{height:100%;position:fixed;inset:0;background:linear-gradient(180deg,#170a30b8,#12072acc),url('fond-club.webp?v=24') center/cover no-repeat,radial-gradient(circle at 85% 0%,#ffb30026,transparent 45%),radial-gradient(circle at 10% 0%,#ff2d9526,transparent 42%),radial-gradient(circle at 50% 100%,#ff2d951f,transparent 55%),linear-gradient(180deg,#24103f,#170a30 30%,#12072a 70%,#1f0a33);color:#fff;font-family:system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow:hidden;overscroll-behavior:none}
-/* Cadre pleine hauteur réelle iPhone 16 Pro Max (raccourci écran d'accueil et Safari) : largeur 9:16 max, hauteur 100dvh, zones sûres haut/bas, décor jusqu'en bas sans bande vide, scène design 9:16 décalée de --oy sans déformation, HUD haut ancré zone sûre, boutons/invite au-dessus de la zone chat TikTok. version 24 plein écran : haut allégé
+html,body{height:100%;position:fixed;inset:0;background:linear-gradient(180deg,#170a30b8,#12072acc),url('fond-club.webp?v=25') center/cover no-repeat,radial-gradient(circle at 85% 0%,#ffb30026,transparent 45%),radial-gradient(circle at 10% 0%,#ff2d9526,transparent 42%),radial-gradient(circle at 50% 100%,#ff2d951f,transparent 55%),linear-gradient(180deg,#24103f,#170a30 30%,#12072a 70%,#1f0a33);color:#fff;font-family:system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow:hidden;overscroll-behavior:none}
+/* Cadre pleine hauteur réelle iPhone 16 Pro Max (raccourci écran d'accueil et Safari) : largeur 9:16 max, hauteur 100dvh, zones sûres haut/bas, décor jusqu'en bas sans bande vide, scène design 9:16 décalée de --oy sans déformation, HUD haut ancré zone sûre, boutons/invite au-dessus de la zone chat TikTok. version 25 plein écran : haut allégé
    (compteurs 0,45-4,7, jauge 4,95-7,45, colonnes dès 7,75, TOP 17,9-24,8,
    abonnés 25,1-31,5), panneaux semi-transparents flous pour laisser respirer
    l'enseigne, texte jamais coupé. Ancien commentaire : cases du haut
@@ -198,7 +198,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
 <div id="cadre">
   <canvas id="scene"></canvas>
   <div id="flash"></div>
-  <div class="calque" id="haut"><div id="titre">version 24</div></div>
+  <div class="calque" id="haut"><div id="titre">version 25</div></div>
   <button id="roue" aria-label="Réglages">⚙ RÉGLAGES</button>
   <button id="sortieSpectateur" aria-label="Quitter le mode spectateur et ouvrir les réglages">⚙ RÉGLAGES</button>
   <div class="calque" id="enseigne" aria-label="Le Paradis Club"><span class="couronne">♛</span>PARADIS<span class="club">Club</span></div>
@@ -245,7 +245,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
     <button class="cmd fort" id="lancer" disabled>Chargement…</button>
   </div>
   <div id="panneau">
-    <div id="entetePanneau"><div class="etat" style="color:#ffd76a;font-weight:900;font-size:15px">Le Videur — version 24</div><div id="etatConnexion">Connexion TikTok : non connecté</div><div class="etat" id="etatDemarrage"></div></div>
+    <div id="entetePanneau"><div class="etat" style="color:#ffd76a;font-weight:900;font-size:15px">Le Videur — version 25</div><div id="etatConnexion">Connexion TikTok : non connecté</div><div class="etat" id="etatDemarrage"></div></div>
     <div class="grille">
       <button class="cmd" data-a="pause" id="bPause">⏸ Pause</button>
       <button class="cmd" data-a="passer">⏭ Passer</button>
@@ -353,6 +353,6 @@ setTimeout(function () {
   if (roue && panneau) roue.onclick = function () { panneau.classList.toggle('ouvert'); };
 }, 10000);
 </script>
-<script type="module" src="jeu.js?v=24"></script>
+<script type="module" src="jeu.js?v=25"></script>
 </body>
 </html>

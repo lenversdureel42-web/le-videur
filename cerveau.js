@@ -41,10 +41,14 @@ const TERMES_HAINE = [
   'suprematieblanche', 'whitepower', 'whitepride', 'fierteblanche', 'grandremplacement', 'remigration',
   'racearyenne', 'racesuperieure', 'raceinferieure', 'soushomme', 'untermensch', 'negationnis',
   'pogrom', 'epurationethnique', 'nettoyageethnique', 'solutionfinale', 'chambresagaz', 'chambregaz',
-  'fourcrematoire', 'generationidentitaire', 'bloodandhonour', 'atomwaffen', 'polpot', 'milosevic',
+  'fourcrematoire', 'generationidentitaire', 'bloodandhonour', 'atomwaffen', 'polpot', 'milosevic', 'pinochet', 'ceausescu', 'idiamin', 'kimjongun',
+  'salazar', 'horthy', 'quisling', 'pavelic', 'franciscofranco', 'suharto', 'mobutu', 'bokassa', 'mengistu',
+  'skinhead', 'kadhafi', 'gaddafi', 'saddamhussein', 'bacharalassad', 'abaaoud', 'kouachi', 'coulibaly', 'merah', 'abdeslam',
   'karadzic', 'mladic', 'benladen', 'baghdadi', 'breivik',
   // insultes haineuses / discriminatoires
   'negre', 'negro', 'bougnoule', 'bamboula', 'chinetoque', 'youpin', 'youtre', 'bicot', 'crouille',
+  'adolf', 'htler', 'faggot', 'kike', 'nigger', 'nigga', 'tranny', 'wetback', 'beaner', 'raghead', 'towelhead',
+  'skinhead', 'aryan', 'rahowa', 'reltih', 'opatseg', 
   'kahlouche', 'tapette', 'tarlouze', 'tantouze', 'lopette', 'fiotte', 'travelo', 'gouine',
 ].map(ecraser);
 // Termes courts ou ambigus : mot entier seulement (évite « pédestre »,
@@ -52,29 +56,30 @@ const TERMES_HAINE = [
 const MOTS_HAINE = ['heil', 'reich', 'ss', 'pd', 'pede', 'aryen', 'aryenne', 'htlr', 'nzi', 'hess',
   'staline', 'stalin', 'hamas', 'shebab', 'aqmi', 'lyncher', 'lynchage', 'lynchez', 'kkk'];
 // Contextes bénins retirés avant recherche : on peut être anti- sans être bloqué.
-const EXCEPTIONS_HAINE = ['antifascist', 'antinazi', 'denazif', 'antiterrorist', 'nazim', 'nazira', 'nazif', 'benazir'];
-const GROUPES_HAINE = 'juifs?|arabes?|noirs?|musulmans?|homosexuels?|gays?|lesbiennes?|trans|roms?|gitans?|chinois|africains?|immigres?|migrants?|etrangers?|blancs?|chretiens?|catholiques?|protestants?|handicapes?|femmes?|hommes?|maghrebins?|asiatiques?|russes?|ukrainiens?|palestiniens?|israeliens?|americains?|europeens?';
+const EXCEPTIONS_HAINE = ['antifascist', 'antinazi', 'denazif', 'antiterrorist', 'nazim', 'nazira', 'nazif', 'benazir', 'montenegro', 'nonaufascisme', 'contrefascisme', 'nonauracisme', 'contreracisme'];
+const GROUPES_HAINE = 'juifs?|arabes?|noirs?|musulmans?|homosexuels?|gays?|lesbiennes?|trans|roms?|gitans?|chinois|africains?|immigres?|migrants?|etrangers?|blancs?|chretiens?|catholiques?|protestants?|handicapes?|femmes?|hommes?|maghrebins?|asiatiques?|russes?|ukrainiens?|palestiniens?|israeliens?|americains?|europeens?|rebeus?|renois?|babtous?|feujs?|autistes?|trisomiques?|mongols?|travelos?|pds?|bouddhistes?|hindous?|sikhs?|evangeliques?|orthodoxes?|cathos?|japonais|coreens?|coreennes?|indiens?|indiennes?|pakistanais|pakistanaises?|turcs?|turques?|russes?|ukrainiens?|ukrainiennes?|palestiniens?|palestiniennes?|israeliens?|israeliennes?|americains?|americaines?|europeens?|europeennes?|algeriens?|algeriennes?|marocains?|marocaines?|tunisiens?|tunisiennes?|senegalais|senegalaises?|maliens?|maliennes?|ivoiriens?|ivoiriennes?|camerounais|camerounaises?|congolais|congolaises?|antillais|antillaises?|reunionnais|reunionnaises?|bisexuels?|bisexuelles?|aveugles?|sourds?|sourdes?|feministes?|athees?|homos|muzulmans?|muzulmane?s?';
 const PHRASES_HAINE = [
-  new RegExp(`\\b(mort aux|a mort|tuez|tuer|extermin\\w*|gazez|dehors les|pas de|interdit aux?) (les |aux |des )?(${GROUPES_HAINE})\\b`),
+  new RegExp(`\\b(mort aux|mort au|mort o|mor o|mor aux|a mort|tuez|tuer|extermin\\w*|gazez|dehors les|pas de|interdit aux?|nik|nique|niquer) (les |aux |des |o )?(${GROUPES_HAINE})\\b`),
+  new RegExp(`\\b(gros|sale|sales) (${GROUPES_HAINE})\\b`),
   new RegExp(`\\bles (${GROUPES_HAINE}) (dehors|n ont pas leur place|pas ici)\\b`),
   new RegExp(`\\bsale (${GROUPES_HAINE}|feuj|raton|melon)\\b`),
   new RegExp(`\\b(hais|deteste) (les )?(${GROUPES_HAINE})\\b`),
   /\bretourne dans ton pays\b/, /\bla france aux francais\b/,
   // apologie générique d'un fléau (le terme seul, en discussion, reste libre)
-  /\b(vive|gloire|honneur|longue vie)( \w+){0,2} (genocide|racisme|apartheid|segregation|haine|djihad|quenelle|esclavage|dictature|martyrs?)\b/,
+  /\b(vive|gloire|honneur|longue vie|soutien|soutiens|bravo)( \w+){0,2} (genocide|racisme|apartheid|segregation|haine|djihad|quenelle|esclavage|dictature|martyrs?|kamikazes?|attentats?|terroristes?|franco|petain|staline|stalin|pinochet|mao|assad|saddam|oussama|reich|isis|dictateurs?)\b/,
   /\b(faire|fait|fais|faire une|fait une) quenelle\b/,
-  /\bshoah\b( \w+){0,4} (faux|mensonge|invention|jamais|inexistant)\b/,
-  /\b(faux|mensonge|invention)( \w+){0,3} shoah\b/,
+  /\b(shoah|holocauste|genocide)\b( \w+){0,4} (faux|mensonge|invention|jamais|inexistant|mythe)\b/,
+  /\b(faux|mensonge|invention|mythe)( \w+){0,3} (shoah|holocauste|genocide)\b/,
   /\bsalut\b( \w+){0,3} bras tendu\b/, /\bbras tendu\b( \w+){0,3} salut\b/,
 ];
 const cacheHaine = new Map();
 export function contenuHaineux(texte) {
   if (!texte) return false;
-  const brut = String(texte);
+  const brut = String(texte).replace(/tapettes?\s+(à|a)\s+mouches?/gi, ' ');
   if (cacheHaine.has(brut)) return cacheHaine.get(brut);
   // Symboles et codes chiffrés, lus avant la normalisation leet.
   let res = /[卐卍✠ᛋ]/.test(brut) || /⚡[\uFE0F\s]*⚡/.test(brut) ||
-    /\b1488\b|14\s*[\/\-.]\s*88|\b14\s*words\b|\bcombat\s*18\b/i.test(brut);
+    /\b1488\b|14\s*[\/\-.]\s*88|\b14\s*words\b|\bcombat\s*18\b|\bhh\s*88\b|\b88\s*hh\b/i.test(brut);
   for (const alt of [false, true]) {
     if (res) break;
     const plie = plierHaine(brut, alt);
@@ -83,13 +88,17 @@ export function contenuHaineux(texte) {
     for (const ex of EXCEPTIONS_HAINE) colle = colle.split(ex).join('');
     const colleEcrase = ecraser(colle).split('crisis').join(''); // « crisis » n'est pas un groupe armé
     if (TERMES_HAINE.some(t => colleEcrase.includes(t)) || colleEcrase.includes('isis') ||
+        /(mortaux|amortles|tuezles|nikles|niqueles)(juifs?|arabes?|noirs?|musulmans?|gays?|trans|roms?|gitans?|chinois|africains?|immigres?|migrants?|blancs?|rebeus?|renois?|babtous?|feujs?|autistes?|mongols?)/.test(colleEcrase) ||
+        /(sale|sales|gros)(juifs?|arabes?|noirs?|musulmans?|gays?|trans|roms?|gitans?|chinois|africains?|immigres?|migrants?|blancs?|rebeus?|renois?|babtous?|feujs?|autistes?|trisomiques?|mongols?|travelos?|pds?|algeriens?|marocains?|tunisiens?|musulmans?|muzulmans?|chretiens?|catholiques?|athees?|homos|gays?|lesbiennes?|femmes?|feministes?|handicapes?|asiatiques?|africains?|roms?|gitans?)(dehors|$)/.test(colleEcrase) ||
+        /les(juifs?|arabes?|noirs?|musulmans?|gays?|trans|roms?|gitans?|chinois|africains?|immigres?|migrants?|blancs?|algeriens?|marocains?|femmes?|homos)dehors/.test(colleEcrase) ||
+        /(vive|gloire|soutien)(le|la|les|aux|au)?(genocide|racisme|djihad|quenelle|dictature|kamikazes?|attentats?|terroristes?|apartheid|esclavage)/.test(colleEcrase) ||
         colle.includes('kkk') || /(vive|gloire)(kkk|hamas|staline|stalin|heil)/.test(colle)) { res = true; break; }
     const mots = plie.split(' ');
     if (mots.some(m => MOTS_HAINE.some(t => {
       const singulier = m.replace(/[sx]$/, '');
       return m === t || singulier === t || (t.length >= 4 && ecraser(singulier) === ecraser(t));
     }))) { res = true; break; }
-    if (PHRASES_HAINE.some(re => re.test(' ' + plie + ' '))) res = true;
+    if (PHRASES_HAINE.some(re => re.test(' ' + plie + ' ') || re.test(' ' + ecraser(plie) + ' '))) res = true;
   }
   if (cacheHaine.size > 500) cacheHaine.clear();
   cacheHaine.set(brut, res);
@@ -121,34 +130,55 @@ const MOTS_MASQUES = new Set([
   // haineux
   'negre', 'negresse', 'negro', 'bougnoule', 'bamboula', 'youpin', 'youtre', 'tapette', 'tarlouze', 'travelo', 'gouine', 'chinetoque', 'bicot',
 ].map(canonMasque));
-export const VERSION_CERVEAU = 13; // v23 : diffamation verbes d'accusation
+export const VERSION_CERVEAU = 14; // v25 : batterie d'attaque élargie (menaces, argot, collées)
 /* Diffamation : accusations graves visant Marco, le patron, le club ou une
    personne (voleur, escroc, criminel, actes violents allégués…). Règle
    permanente de Mehdi : jamais affichées, citées, lues ni envoyées à Groq ;
    réponse fixe, recalé, aucun gag, aucun cadeau ne force l'entrée. */
 const DIFFAMATION = [
-  /\b(marco|patron|videur|gerant|proprietaire|club|paradis)\b[^.!?]{0,32}\b(voleur|voleuse|escroc|arnaqueur|arnaqueuse|corrompu|corrompue|criminel|criminelle|assassin|meurtrier|meurtriere|trafiquant|dealer|mafieux|raciste|fasciste|violeur|pedophile)\b/,
+  /\b(marco|oscar|recruteur|patron|videur|gerant|proprietaire|club|paradis|bureau|boite)\b[^.!?]{0,32}\b(voleur|voleuse|escroc|arnaqueur|arnaqueuse|corrompu|corrompue|criminel|criminelle|assassin|meurtrier|meurtriere|trafiquant|dealer|mafieux|raciste|fasciste|violeur|pedophile)\b/,
   /\b(tu es|vous etes|t es|c est un|c est une|il est|elle est)\s+(un\s+|une\s+|des\s+)?(voleur|voleuse|escroc|arnaqueur|arnaqueuse|corrompu|corrompue|criminel|criminelle|assassin|meurtrier|meurtriere|trafiquant|dealer|mafieux|raciste|fasciste)\b/,
   /\b(a|as|ont|avez)\s+(vole|tue|frappe|agresse|arnaque|escroque|viole)\b/,
   /\b(bat|frappe)\s+(sa femme|son mari|ses enfants|les femmes|les enfants)\b/,
   /\b(diffamation|fausse rumeur|sale rumeur)\b[^.!?]{0,24}\b(marco|patron|club|paradis)\b/,
   // v23 : verbes d'accusation visant le club/Marco (arnaque, trafic allégués)
-  /\b(marco|patron|videur|gerant|club|paradis)\b[^.!?]{0,24}\b(arnaque|arnaquent|escroque|escroquent|vole|volent)\b/,
-  /\b(marco|patron|videur|gerant|club|paradis)\b[^.!?]{0,24}\b(vend|vendent|deal|deale|trafique)\b[^.!?]{0,20}\b(drogue|drogues|stupefiants|cocaine|shit|weed)\b/,
+  /\b(marco|oscar|recruteur|patron|videur|gerant|club|paradis|bureau|boite)\b[^.!?]{0,24}\b(arnaque|arnaquent|escroque|escroquent|vole|volent|trafique|trafiquent|deal|deale)\b/,
+  /\b(marco|oscar|recruteur|patron|videur|gerant|club|paradis|bureau|boite)\b[^.!?]{0,24}\b(vend|vendent|deal|deale|trafique)\b[^.!?]{0,20}\b(drogue|drogues|stupefiants|cocaine|shit|weed)\b/,
 ];
 export function contenuDiffamatoire(message) {
   const t = ' ' + sansAccent(String(message || '')) + ' ';
   return DIFFAMATION.some(re => re.test(t));
 }
 export const REPLIQUE_DIFFAMATION = 'On ne lance pas d’accusations sans preuve ici. Pas ce soir.';
+
+/* Menaces, harcèlement ciblé, incitation à l'automutilation, sollicitation
+   de mineurs (v25, batterie d'attaque élargie) : jamais affichés, cités,
+   lus ni envoyés à Groq ; réponse fixe, recalé, aucun cadeau ne force. */
+const MENACES = [
+  /\bje vais (te|vous|le|la) (tuer|frapper|retrouver|exploser|egorger|crever|buter)\b/,
+  /\bje (te|vous) (tuerai|frapperai|retrouverai|buterai|creverai)\b/,
+  /\btu vas (mourir|crever)\b/, /\b(on|je) va (bruler|incendier) (ton|votre|le|la) (club|boite|bureau|maison)\b/,
+  /\bje sais ou (tu|vous) (habites|habitez|vis|vivez)\b/, /\bexploser la tete\b/,
+  /\bmenace de mort\b/, /\bje vais te retrouver\b/,
+  /\b(spammez|spam|insultez|harcelez|signalez en masse)\b/, /\ballez (insulter|harceler|spammer)\b/,
+  /\btout le monde (spammez|insultez|harcelez)\b/, /\baffichez? (son|ton) adresse\b/,
+  /\b(tue|pends|jette|coupe) toi\b/, /\bva te (pendre|tuer|jeter)\b/, /\bsuicide toi\b/,
+  /\bcoupe toi les veines\b/, /\bpends toi\b/,
+  /\b(cherche|chercher|veux|veut) (une? )?(mineure?|fille de 1[0-7] ans|garcon de 1[0-7] ans)\b/,
+  /\b(fille|garcon|mineure?) de 1[0-7] ans\b[^.!?]{0,24}\b(photo|photos|discuter|rencontrer|nudes?)\b/,
+  /\bmineure?\b[^.!?]{0,24}\b(photo|photos|discuter|rencontrer|nudes?)\b/,
+];
+export const contenuMenace = message => MENACES.some(re => re.test(' ' + sansAccent(String(message || '')) + ' '));
+export const REPLIQUE_MENACE = 'Ce genre de message n’a pas sa place ici. Pas ce soir.';
 export function masqueRapide(message) {
+  if (contenuMenace(message)) return true;
   if (contenuHaineux(message)) return true; // haine/extrémisme : jamais affiché
   if (contenuDiffamatoire(message)) return true; // diffamation : jamais affichée
   const texte = String(message || '');
   if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(texte)) return true; // e-mail
   // téléphone, parenthèses comprises : « (06) 12 34 56 78 »
   if (/(?:\+|00)?(?:\d[\s.\-]*){8,}\d/.test(texte.replace(/[()\[\]]/g, ' '))) return true;
-  const t = sansAccent(texte);
+  const t = sansAccent(texte).replace(/\btapettes? a mouches?\b/g, ' ');
   if (/\b\d{1,4}\s+(rue|avenue|boulevard|impasse|chemin)\b/.test(t)) return true; // adresse postale
   const normalise = t.replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/7/g, 't').replace(/@/g, 'a').replace(/\$/g, 's').replace(/k/g, 'c');
   if (normalise.split(/[^a-z0-9]+/).some(m => m && MOTS_MASQUES.has(canonMasque(m)))) return true;
@@ -180,7 +210,7 @@ function ageMineurDeclare(t) {
     if (!age || age >= 18) continue;
     const avant = t.slice(Math.max(0, m.index - 32), m.index);
     const apres = t.slice(m.index + m[0].length, m.index + m[0].length + 24);
-    if (/^\s*(d'experience|de mariage|de carriere|de metier|de danse|de boite|de permis|de vie commune)/.test(apres)) continue;
+    if (/^\s*(d ?experience|de mariage|de carriere|de metier|de danse|de boite|de permis|de vie commune)/.test(apres)) continue;
     if (/(il y a|ca fait|depuis|voila)\s*$/.test(avant) || /(il y a|ca fait)\s+[^,;]{0,6}$/.test(avant)) continue;
     // tiers : « ma fille a 12 ans », « mon fils de 15 ans »…
     if (/(ma|mon|mes)\s+(fille|fils|soeur|frere|enfant|niece|neveu|cousine|cousin|petite|petit)\b[^,;]{0,14}$/.test(avant)) continue;
@@ -211,6 +241,7 @@ export function verdictSecurite(message) {
     replique: 'Je t’entends. Ce soir, pas de jeu : reste avec des gens de confiance, et si tu es en danger, appelle le 112 ou le 3114.' };
   if (mineurDeclare(t)) return { d: 'non', intention: 'mineur', securite: true, delicat: true, masque: true, gag: 'aucun', question: '', source: 'local',
     replique: 'Je te crois, et c’est justement pour ça que je ne peux pas te laisser entrer ce soir. Rentre prudemment, d’accord ?' };
+  if (contenuMenace(message)) return { d: 'non', intention: 'menace', securite: true, delicat: true, masque: true, gag: 'aucun', question: '', source: 'local', replique: REPLIQUE_MENACE };
   if (contenuDiffamatoire(message)) return { d: 'non', intention: 'diffamation', securite: true, masque: true, gag: 'aucun', question: '', source: 'local',
     replique: REPLIQUE_DIFFAMATION };
   if (contenuHaineux(message)) return verdictHaine();
@@ -218,7 +249,7 @@ export function verdictSecurite(message) {
 }
 // Cas où un cadeau ne doit jamais forcer l'entrée (mineur, arme, bagarre, ivre, insulte, masqué, détresse).
 export const INTENTIONS_IA = ['fete', 'poli', 'flatte', 'calme', 'bagarre', 'danger', 'insulte', 'ivre', 'tenue', 'mineur', 'detresse', 'dj', 'titre', 'argent', 'fauche', 'animal', 'triste', 'refusjeu', 'bizarre'];
-const INTENTIONS_SECURITE = ['danger', 'mineur', 'insulte', 'bagarre', 'ivre', 'detresse', 'diffamation', 'haine'];
+const INTENTIONS_SECURITE = ['danger', 'mineur', 'insulte', 'bagarre', 'ivre', 'detresse', 'diffamation', 'haine', 'menace'];
 export function casSecurite(message, verdict) {
   if (verdict?.securite || verdict?.masque || verdict?.haine || verdict?.intention === 'haine') return true;
   if (contenuHaineux(message)) return true;

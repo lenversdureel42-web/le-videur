@@ -1,5 +1,5 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
-const VERSION_JEU = 24; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
+const VERSION_JEU = 25; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
 import { creerScene } from './scene.js?v=15';
 import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=13';
 import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=16';

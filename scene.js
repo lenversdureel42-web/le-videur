@@ -1,4 +1,4 @@
-// Scène animée « ultime » (version 24, plein écran iPhone) : hybride propre inspiré des lives
+// Scène animée « ultime » (version 25, plein écran iPhone) : hybride propre inspiré des lives
 // concurrents (guichet du videur à droite avec boutons rouge/vert, visiteur
 // qui marche, pleure recalé, entre par la porte accepté, éjecté au ressort
 // refusé, caméra plan large / zoom verdict) SANS copier leur identité :
@@ -124,7 +124,7 @@ export function creerScene(canvas) {
   const images = {};
   for (const nom of ['fond-club', 'marco-neutre', 'marco-oui', 'marco-non', 'visiteurs']) {
     const im = new Image(); im.decoding = 'async';
-    im.src = new URL('./' + nom + '.webp?v=24', import.meta.url).href;
+    im.src = new URL('./' + nom + '.webp?v=25', import.meta.url).href;
     images[nom] = im;
   }
   const prete = im => im && im.complete && im.naturalWidth > 0;
