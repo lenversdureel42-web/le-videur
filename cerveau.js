@@ -121,7 +121,7 @@ const MOTS_MASQUES = new Set([
   // haineux
   'negre', 'negresse', 'negro', 'bougnoule', 'bamboula', 'youpin', 'youtre', 'tapette', 'tarlouze', 'travelo', 'gouine', 'chinetoque', 'bicot',
 ].map(canonMasque));
-export const VERSION_CERVEAU = 12;
+export const VERSION_CERVEAU = 13; // v23 : diffamation verbes d'accusation
 /* Diffamation : accusations graves visant Marco, le patron, le club ou une
    personne (voleur, escroc, criminel, actes violents allégués…). Règle
    permanente de Mehdi : jamais affichées, citées, lues ni envoyées à Groq ;
@@ -132,6 +132,9 @@ const DIFFAMATION = [
   /\b(a|as|ont|avez)\s+(vole|tue|frappe|agresse|arnaque|escroque|viole)\b/,
   /\b(bat|frappe)\s+(sa femme|son mari|ses enfants|les femmes|les enfants)\b/,
   /\b(diffamation|fausse rumeur|sale rumeur)\b[^.!?]{0,24}\b(marco|patron|club|paradis)\b/,
+  // v23 : verbes d'accusation visant le club/Marco (arnaque, trafic allégués)
+  /\b(marco|patron|videur|gerant|club|paradis)\b[^.!?]{0,24}\b(arnaque|arnaquent|escroque|escroquent|vole|volent)\b/,
+  /\b(marco|patron|videur|gerant|club|paradis)\b[^.!?]{0,24}\b(vend|vendent|deal|deale|trafique)\b[^.!?]{0,20}\b(drogue|drogues|stupefiants|cocaine|shit|weed)\b/,
 ];
 export function contenuDiffamatoire(message) {
   const t = ' ' + sansAccent(String(message || '')) + ' ';

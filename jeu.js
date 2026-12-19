@@ -1,7 +1,7 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
-const VERSION_JEU = 22; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
-import { creerScene } from './scene.js?v=12';
-import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=12';
+const VERSION_JEU = 23; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
+import { creerScene } from './scene.js?v=14';
+import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=13';
 import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=16';
 
 const $ = id => document.getElementById(id);
@@ -702,7 +702,7 @@ async function parler(texte, qui, classe, vite = 1, enchaine = false, priorite =
     const w = el('span', 'mot', morceau); w.style.visibility = 'hidden'; s.append(w); motsBulle.push([w, morceau.length]);
   }
   $('bulle').replaceChildren(d);
-  ajuster(d, $('bulle'), 3.35); if (q) q.textContent = '';
+  ajuster(d, $('bulle'), 3.1); if (q) q.textContent = '';
   // E17 : on attend la fin réelle de la phrase (ou son rejet/purge),
   // bornée pour ne jamais bloquer le déroulement.
   let finParole;
@@ -1112,7 +1112,7 @@ function majAbonnes() {
   $('abonnes').replaceChildren(el('div', 'titre', 'DERNIERS ABONNÉS'), ...[0, 1, 2].map(i => {
     const a = lignes[i];
     const nouveau = i === 0 && a && a.k === dernierAboK && Date.now() - dernierAboA < 1500;
-    return el('div', a ? 'nom' + (nouveau ? ' nouveau' : '') : 'nom vide', a ? (a.paye ? '⭐ ' : '') + nomSur(a.nom) : i ? '·' : 'et toi ? 😉');
+    return el('div', a ? 'nom' + (nouveau ? ' nouveau' : '') : 'nom vide', a ? (a.paye ? '⭐ ' : '') + nomSur(a.nom) : i ? '\u00a0' : 'et toi ? 😉');
   }));
   $('etatAbos').textContent = `Abonnements reçus depuis l’ouverture de la page : ${bilanAbos.recus} · messages « sociaux » reçus : ${bilanAbos.sociaux}`;
 }
