@@ -1,7 +1,7 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
-const VERSION_JEU = 25; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
+const VERSION_JEU = 26; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
 import { creerScene } from './scene.js?v=15';
-import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=13';
+import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=14';
 import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=16';
 
 const $ = id => document.getElementById(id);
@@ -809,7 +809,7 @@ function compteurs() {
   }
   if ($('panneau').classList.contains('ouvert')) {
     const infos = scene.infos ? scene.infos() : { appels: 0, triangles: 0 };
-    $('stats').textContent = `Messages : ${stats.messages} · Entrés : ${stats.oui} · Recalés : ${stats.non} · Cadeaux : ${stats.cadeaux} (${stats.pieces} pièces) · Non traités (trop de monde) : ${stats.ignores} · Expirés (attente trop longue) : ${stats.expires || 0} · Annonces cadeaux abandonnées : ${stats.annoncesPerdues || 0} · Images/s : ${Math.round(scene.fps)} · Appels de dessin : ${infos.appels} · Triangles : ${infos.triangles} · ${etatIA.dernier || 'IA non utilisée'} (${etatIA.appels} appels, ${etatIA.tokens || 0} tokens)`;
+    $('stats').textContent = `Messages : ${stats.messages} · Entrés : ${stats.oui} · Recalés : ${stats.non} · Cadeaux : ${stats.cadeaux} (${stats.pieces} pièces) · Non traités (trop de monde) : ${stats.ignores} · Expirés (attente trop longue) : ${stats.expires || 0} · Annonces cadeaux abandonnées : ${stats.annoncesPerdues || 0} · Phrases de secours : ${secours.etat().declenchements} · Images/s : ${Math.round(scene.fps)} · Appels de dessin : ${infos.appels} · Triangles : ${infos.triangles} · ${etatIA.dernier || 'IA non utilisée'} (${etatIA.appels} appels, ${etatIA.tokens || 0} tokens)`;
   }
 }
 const court = (n, max = 15) => tronquerGraphemes(n, max);
@@ -895,7 +895,14 @@ function ajouterMessage(nom, message, photo) {
   // « SUS » seul (ou autre déclencheur) : mème + réaction de Marco, pas une demande d'entrée.
   // Le motif mème (bon marché) d'abord, le filtre complet seulement si candidat.
   const candidat = cfg.memes ? memeSeul(message) : null;
-  const seul = candidat && !grossier(message) ? candidat : null;
+  // v26 : une seule analyse par message, dès l'arrivée. Elle sert au mème,
+  // au masquage et à la détection d'emballement (phrase de secours), y
+  // compris pour les messages ensuite écartés (doublon, repos, file pleine) :
+  // un raid d'insultes ne doit pas passer sous les seuils. Coût mesuré :
+  // ~0,1 ms par message, négligeable même en rafale Euler.
+  const analyse = analyserMessage(message);
+  const seul = candidat && !analyse.masque ? candidat : null;
+  if (!seul) noterEmballement(k, message, analyse); // mème pur = fête, jamais un emballement
   if (seul) {
     if (pause) return; // en pause, un mème seul ne devient pas une demande d'entrée
     memes.lire(nom, message);
@@ -904,7 +911,6 @@ function ajouterMessage(nom, message, photo) {
   }
   const attendu = enPreuve.get(k);
   if (attendu) { // réponse à la preuve : prioritaire, même pendant l'animation ou la pause
-    const analyse = analyserMessage(message);
     if (analyse.sensible) noterSecurite(k);
     enPreuve.delete(k); clearTimeout(attendu.expire);
     const vipConsomme = consommerVip(vip, k, Date.now()); // E24 : pas de double bénéfice
@@ -925,7 +931,6 @@ function ajouterMessage(nom, message, photo) {
   const aVip = vipValide(vip, k, Date.now());
   if (!deja && !aVip && Date.now() - (vus.get(k) || 0) < REPOS) return; // repos : pas compté
   if (!deja && !aVip && file.length >= MAX_FILE) { stats.ignores++; return; } // plein : ignoré, pas « message »
-  const analyse = analyserMessage(message);
   if (analyse.sensible) noterSecurite(k);
   if (!analyse.masque && !pause) {
     // Mème dans une vraie demande : le son part comme avant, et l'étiquette
@@ -1052,6 +1057,100 @@ function phraseRefus(motif) { // jamais une phrase qui contredit le motif du ref
 const delicat = (v, d) => d.securite || d.delicat || d.gag === 'triste' || d.gag === 'mineur' || /mourir|suicid|en finir|me tuer|plus envie de vivre|d[ée]prim|triste|harcel|\b(1[0-7]|[1-9]) ans\b/i.test(v.message);
 function chute(v, d, vite) { return delicat(v, d) ? null : parler(phraseRefus(d.intention || d.gag), v.nom, '', vite, true); }
 
+
+/* ---------- Phrase de secours (v26) : quand le chat s'emballe ----------
+   Marco sort une phrase courte et familiale pour faire respirer la salle,
+   sans bloquer le jeu : elle attend un trou entre deux verdicts (priorité
+   rappel dans l'arbitre audio, jamais elle ne coupe un verdict, une
+   sécurité, un cadeau ou un mème), au plus une fois toutes les 3 minutes,
+   et ne cite jamais les messages bloqués. Seuils (documentés aussi dans
+   le README v26) :
+   - 3 messages bloqués (masqués : insultes/haine) en 60 s, ou
+   - le même texte répété 5 fois en 20 s (copié-collé / raid), ou
+   - 6 messages du même spectateur en 15 s (rafale).
+   Les mèmes purs (huss, sus…) ne comptent jamais : c'est la fête.
+   Une phrase en attente expire après 90 s sans trou (pause, gros cadeau…) :
+   elle n'est pas dite en retard, un nouvel emballement pourra la relancer. */
+// V26-SECOURS-DEBUT
+const PHRASES_SECOURS = [
+  'On respire, la famille. Ici on reste propres, sinon la porte se ferme.',
+  'Doucement, la famille. Au Paradis, on danse, on ne dérape pas.',
+  'On se calme, les amis. Ici, c’est la fête, pas le bazar.',
+];
+const SEUILS_SECOURS = { bloques: 3, fenetreBloques: 60000,
+  repetitions: 5, fenetreRepetitions: 20000,
+  rafale: 6, fenetreRafale: 15000,
+  repos: 180000, attenteMax: 90000 };
+const normaliserSpam = t => String(t || '').toLowerCase().normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 80);
+function creerDetecteurSecours(seuils = SEUILS_SECOURS) {
+  let bloques = [], parTexte = new Map(), parSpectateur = new Map();
+  let dernierDit = -Infinity, enAttente = null, idxPhrase = 0, declenchements = 0;
+  const raisons = {};
+  const purger = (liste, t, fenetre) => liste.filter(x => t - x <= fenetre);
+  const noterDans = (map, cle, t, fenetre) => {
+    const liste = purger(map.get(cle) || [], t, fenetre);
+    liste.push(t); map.delete(cle); map.set(cle, liste);
+    while (map.size > 200) map.delete(map.keys().next().value); // plafond mémoire en flood
+    return liste.length;
+  };
+  return {
+    // Retourne l'attente créée {raison, phrase} ou null. Ne cite rien :
+    // seuls des compteurs et des horodatages sont conservés, aucun texte.
+    noter({ k, texte, bloque }, t) {
+      bloques = purger(bloques, t, seuils.fenetreBloques);
+      if (bloque) bloques.push(t);
+      const nTexte = texte && texte.length >= 2 ? noterDans(parTexte, texte, t, seuils.fenetreRepetitions) : 0;
+      const nRafale = k ? noterDans(parSpectateur, k, t, seuils.fenetreRafale) : 0;
+      const raison = bloques.length >= seuils.bloques ? 'bloques'
+        : nTexte >= seuils.repetitions ? 'repetitions'
+        : nRafale >= seuils.rafale ? 'rafale' : null;
+      if (!raison || enAttente || t - dernierDit < seuils.repos) return null;
+      enAttente = { raison, depuis: t, phrase: PHRASES_SECOURS[idxPhrase++ % PHRASES_SECOURS.length] };
+      declenchements++; raisons[raison] = (raisons[raison] || 0) + 1;
+      bloques = []; parTexte.clear(); parSpectateur.clear(); // repartir propre après le déclenchement
+      return enAttente;
+    },
+    // La phrase part : le repos de 3 minutes court à partir de là.
+    dit(t) { if (!enAttente) return null; const p = enAttente.phrase; enAttente = null; dernierDit = t; return p; },
+    expire(t) {
+      if (enAttente && t - enAttente.depuis > seuils.attenteMax) { enAttente = null; return true; }
+      return false;
+    },
+    annuler() { enAttente = null; },
+    raz() { bloques = []; parTexte.clear(); parSpectateur.clear(); enAttente = null; dernierDit = -Infinity; declenchements = 0; for (const r of Object.keys(raisons)) delete raisons[r]; },
+    etat: () => ({ enAttente: !!enAttente, raison: enAttente?.raison || null,
+      declenchements, raisons: { ...raisons },
+      dernierDit: dernierDit === -Infinity ? null : dernierDit }),
+  };
+}
+// V26-SECOURS-FIN
+const secours = creerDetecteurSecours();
+let secoursEnCours = false;
+function noterEmballement(k, message, analyse) {
+  if (!lance || pause) return; // en pause, Marco ne parle pas : on ne compte pas
+  secours.noter({ k, texte: normaliserSpam(message), bloque: analyse.masque }, Date.now());
+}
+// Dit la phrase en attente seulement dans un vrai trou : aucun visiteur
+// devant Marco, aucune phrase en cours, pas de mème, pas d'annonce cadeau,
+// pas de rappel. Retourne true si elle part (servir() lui laisse la place,
+// la file reprend juste après, rien n'est perdu ni bloqué).
+function tenterSecours() {
+  secours.expire(Date.now());
+  if (!secours.etat().enAttente || secoursEnCours || !lance || pause || courant ||
+      parlerActif || arbitre.occupe || memes.enCours || cadeauOccupe || rappelEnCours) return false;
+  const phrase = secours.dit(Date.now());
+  if (!phrase) return false;
+  secoursEnCours = true;
+  try { scene.emote('crois', 'neutre', 3); } catch {}
+  parler(phrase, null, '', 1, false, PRIO.rappel).then(() => pauseMs(900)).finally(() => {
+    secoursEnCours = false;
+    clearTimeout(minuteurBulle);
+    minuteurBulle = setTimeout(() => $('bulle').replaceChildren(), 1200);
+  });
+  return true;
+}
+
 /* ---------- Rappels likes et abonnement (entre deux visiteurs, jamais pendant une réponse) ---------- */
 const RAPPELS = { like: 'Hésite pas à tapoter et à mettre le cœur du jour !', abo: 'Hésite pas à t’abonner, ça me ferait super plaisir !' };
 let echeances = { like: 0, abo: 0 }, dernierRappel = 0, rappelEnCours = false;
@@ -1162,8 +1261,8 @@ function armerExpirationPreuve(v, delai = DELAI_PREUVE) {
   }, delai);
 }
 async function servir() {
-  if (courant || pause || !lance) return;
-  try { purgerFile(); if (rappelEnCours || rappeler()) return; } catch { return; }
+  if (courant || pause || !lance || secoursEnCours) return;
+  try { purgerFile(); if (tenterSecours()) return; if (rappelEnCours || rappeler()) return; } catch { return; }
   // Filet de sécurité : un mème seul en file (quel que soit le chemin qui
   // l'y a mis) reçoit étiquette + danse et sort, sans verdict ni preuve.
   for (let i = file.length - 1; i >= 0; i--) {
@@ -1266,7 +1365,7 @@ async function servir() {
 // Quand la file est vide, Marco vit sa vie et interpelle le public
 let calme = Date.now();
 setInterval(() => {
-  if (!lance || pause || courant || file.length || cadeauOccupe || rappelEnCours) { calme = Date.now(); return; }
+  if (!lance || pause || courant || file.length || cadeauOccupe || rappelEnCours || secoursEnCours) { calme = Date.now(); return; }
   if (Date.now() - calme < 9000) return;
   calme = Date.now();
   scene.tic(hasard(['montre', 'muscles', 'baille', 'danse', 'lunettes']));
@@ -1277,7 +1376,7 @@ function abandonner(viderFile) {
   // et annonces cadeaux payées (niveaux 1/2/3) sont conservés.
   // Vider : action explicite de Mehdi, tout est effacé, annonces payées
   // en attente comprises (elles ne recréeront aucun VIP après coup).
-  generation++; arbitre.vider(); memes.arreter(); arreterDanseInvite();
+  generation++; arbitre.vider(); memes.arreter(); arreterDanseInvite(); secours.annuler();
   const sur = fn => { try { fn(); } catch {} };
   clearTimeout(minuteurBulle); clearTimeout(minuteurReaction);
   $('reactionMeme').classList.remove('visible');
@@ -1880,7 +1979,7 @@ const actions = {
     // clés, réglages, file, preuves et visiteur courant sont conservés.
     likes = 0; paliersFetes = 0; majLikes();
     aboEssai = null; clearTimeout(minuteurAboEssai); signatureAbonnes = '';
-    passages.clear(); vus.clear(); memes.raz();
+    passages.clear(); vus.clear(); memes.raz(); secours.raz();
     abonnes = []; bilanAbos.recus = 0; bilanAbos.sociaux = 0; majAbonnes();
     stats = { benne: 0, oui: 0, non: 0, messages: 0, cadeaux: 0, pieces: 0, ignores: 0, expires: 0, annoncesPerdues: 0,
       habitues: Object.create(null), donateurs: Object.create(null), habituesNoms: Object.create(null), donateursNoms: Object.create(null) };
@@ -1992,7 +2091,7 @@ chargerCerveau().then(() => {
 // Diagnostic console en lecture seule (M4) : aucune fonction mutable exposée.
 window.videur = {
   version: VERSION_JEU,
-  etat: () => ({ file: file.length, preuves: enPreuve.size, occupe: !!courant, lance, pause }),
+  etat: () => ({ file: file.length, preuves: enPreuve.size, occupe: !!courant, lance, pause, secours: secours.etat() }),
   diag: () => ({ chat: diag.chat, cadeaux: diag.cadeaux, likes: diag.likes, abonnes: diag.abonnes,
     sociaux: diag.sociaux, inconnus: diag.inconnus, perimes: diag.perimes, doublons: diag.doublons,
     dernier: diag.dernier, typesInconnus: diag.typesInconnus.map(x => ({ type: contenuHaineux(x.type) ? 'type masqué' : x.type, n: x.n })) }),

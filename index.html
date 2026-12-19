@@ -198,7 +198,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
 <div id="cadre">
   <canvas id="scene"></canvas>
   <div id="flash"></div>
-  <div class="calque" id="haut"><div id="titre">version 25</div></div>
+  <div class="calque" id="haut"><div id="titre">version 26</div></div>
   <button id="roue" aria-label="Réglages">⚙ RÉGLAGES</button>
   <button id="sortieSpectateur" aria-label="Quitter le mode spectateur et ouvrir les réglages">⚙ RÉGLAGES</button>
   <div class="calque" id="enseigne" aria-label="Le Paradis Club"><span class="couronne">♛</span>PARADIS<span class="club">Club</span></div>
@@ -245,7 +245,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
     <button class="cmd fort" id="lancer" disabled>Chargement…</button>
   </div>
   <div id="panneau">
-    <div id="entetePanneau"><div class="etat" style="color:#ffd76a;font-weight:900;font-size:15px">Le Videur — version 25</div><div id="etatConnexion">Connexion TikTok : non connecté</div><div class="etat" id="etatDemarrage"></div></div>
+    <div id="entetePanneau"><div class="etat" style="color:#ffd76a;font-weight:900;font-size:15px">Le Videur — version 26</div><div id="etatConnexion">Connexion TikTok : non connecté</div><div class="etat" id="etatDemarrage"></div></div>
     <div class="grille">
       <button class="cmd" data-a="pause" id="bPause">⏸ Pause</button>
       <button class="cmd" data-a="passer">⏭ Passer</button>
@@ -353,6 +353,6 @@ setTimeout(function () {
   if (roue && panneau) roue.onclick = function () { panneau.classList.toggle('ouvert'); };
 }, 10000);
 </script>
-<script type="module" src="jeu.js?v=25"></script>
+<script type="module" src="jeu.js?v=26"></script>
 </body>
 </html>
