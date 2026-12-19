@@ -1,8 +1,8 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
-const VERSION_JEU = 20; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
-import { creerScene } from './scene.js?v=10';
-import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=11';
-import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=15';
+const VERSION_JEU = 22; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
+import { creerScene } from './scene.js?v=12';
+import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=12';
+import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=16';
 
 const $ = id => document.getElementById(id);
 const lire = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
@@ -607,13 +607,13 @@ function danserAvecInvite(nom, duree = 5) {
   let perso = concerne?.perso || null, temporaire = false;
   if (!perso) {
     temporaire = true;
-    try { perso = scene.arrivant(nom, [-1.9, 1.5]); } catch { perso = null; }
+    try { perso = scene.arrivant(nom, [3.6, 1.4]); } catch { perso = null; }
   }
   danseInvite = { nom, k, perso, temporaire, jeton };
   if (temporaire && perso) {
     // À côté de Marco ; si un visiteur est déjà devant lui, l'invité danse
     // un peu plus à gauche, sans le pousser ni le faire disparaître.
-    const [x, z] = courant ? [-1.12, .72] : [-.5, .42];
+    const [x, z] = courant ? [-.35, .55] : [-.15, .45];
     try {
       scene.aller(perso, x, z, 2.4, 'danse', -.45) // trois quarts face caméra : danse lisible en partage d'écran
         .then(() => { if (danseInvite?.jeton === jeton) perso.cible = 'danse'; })
@@ -626,7 +626,7 @@ function danserAvecInvite(nom, duree = 5) {
     const d = danseInvite; danseInvite = null;
     if (d.temporaire && d.perso) {
       try {
-        scene.aller(d.perso, -2.9, 1.7, 2.6, 'danse')
+        scene.aller(d.perso, 4.4, 1.6, 2.6, 'danse')
           .then(() => { try { scene.retirer(d.perso); } catch {} })
           .catch(() => retirerInviteDanse(d));
       } catch { retirerInviteDanse(d); }
@@ -702,7 +702,7 @@ async function parler(texte, qui, classe, vite = 1, enchaine = false, priorite =
     const w = el('span', 'mot', morceau); w.style.visibility = 'hidden'; s.append(w); motsBulle.push([w, morceau.length]);
   }
   $('bulle').replaceChildren(d);
-  ajuster(d, $('bulle'), 4.35); if (q) q.textContent = '';
+  ajuster(d, $('bulle'), 3.35); if (q) q.textContent = '';
   // E17 : on attend la fin réelle de la phrase (ou son rejet/purge),
   // bornée pour ne jamais bloquer le déroulement.
   let finParole;
@@ -731,7 +731,7 @@ function banniere(texte, couleur) {
   b.style.display = 'none'; if (!texte) return jeton;
   b.textContent = texte; b.style.color = couleur;
   // Une seule ligne dans sa bande réservée : taille selon la longueur.
-  b.style.fontSize = Math.min(5.6, 72 / Math.max(10, texte.length * .58)) + 'cqw';
+  b.style.fontSize = Math.min(4.4, 50 / Math.max(10, texte.length * .58)) + 'cqw';
   const montrer = () => {
     if (jeton !== jetonBanniere) return;
     void b.offsetWidth; b.style.display = 'flex';
@@ -771,7 +771,7 @@ function carte(v, d, attente) {
     img.src = v.photo;
   }
   const p = c.querySelector('p'); p.textContent = v.masque || contenuHaineux(v.message) ? '••• message masqué •••' : attente ? '••• message reçu •••' : '« ' + v.message + ' »';
-  const depart = p.textContent.length > 90 ? 2.8 : p.textContent.length > 60 ? 3.35 : 4.25;
+  const depart = p.textContent.length > 90 ? 2.3 : p.textContent.length > 60 ? 2.75 : 3.3;
   for (let t = depart; t >= 2; t -= .25) { p.style.fontSize = t + 'cqw'; if (c.scrollHeight <= c.clientHeight) break; }
 }
 function tampon(texte, couleur) {
@@ -1216,7 +1216,7 @@ async function servir() {
   // La scène : gag, gros plan, réplique
   if (d.gag && d.gag !== 'aucun' && !v.reponse && !(foule && Math.random() < .6)) { $('carte').style.visibility = 'hidden'; try { await scene.gag(v.perso, d.gag); } catch {} finally { $('carte').style.visibility = ''; } }
   if (perdu()) return;
-  if (cfg.zoom && !foule) scene.zoom(true);
+  scene.zoom(cfg.zoom && !foule, cfg.zoom); // caméra verdict, réglage respecté
   v._verdictDit = true;
   await parler(replique, v.nom, '', vite, false, d.securite || d.delicat ? PRIO.securite : PRIO.verdict, { visiteur: v.k, question: d.d === 'preuve' ? d.question : '' });
   if (perdu()) return;
@@ -1408,7 +1408,7 @@ function annoncer() {
         crediterEntree(v);
         if (v.perso) { const p = v.perso; v.perso = null; setTimeout(async () => {
           if (generationAnnonce !== generation) { sur(() => scene.retirer(p)); return; } // Passer/Vider entre-temps
-          try { await scene.aller(p, -.2, -.6, 2.6, 'danse'); if (generationAnnonce === generation) await scene.aller(p, 0, -2.2, 2.6, 'danse'); } catch {}
+          try { await scene.aller(p, .35, -.6, 2.6, 'danse'); if (generationAnnonce === generation) await scene.aller(p, .7, -2.2, 2.6, 'danse'); } catch {}
           sur(() => scene.retirer(p));
         }, i * 250); }
       });
@@ -1767,11 +1767,11 @@ const faux = (niveau, nom) => ({ nom, cle: nom.toLowerCase(), gid: 't' + niveau,
 function majEtatIA() { $('etatIA').textContent = cleIA() ? (etatIA.dernier || 'Clé enregistrée') : 'Mode simplifié (sans clé)'; }
 function majEtatDemarrage() {
   const soucis = [];
-  if (erreurScene) soucis.push('⚠️ Mode dégradé sans image 3D (' + (contenuHaineux(erreurScene) ? 'erreur masquée' : erreurScene) + ') : le jeu continue, Marco juge et parle. Recharge la page pour retenter la 3D.');
+  if (erreurScene) soucis.push('⚠️ Mode dégradé sans image (' + (contenuHaineux(erreurScene) ? 'erreur masquée' : erreurScene) + ') : le jeu continue, Marco juge et parle. Recharge la page pour retenter.');
   if (!etatCerveau.sens && etatCerveau.raison) soucis.push('⚠️ Mode dégradé : ' + etatCerveau.raison + ' — le sens des phrases est désactivé, Marco juge avec les tournures connues et l’IA si une clé est saisie.');
   const texte = soucis.join(' ');
   if ($('avertissement')) $('avertissement').textContent = texte;
-  if ($('etatDemarrage')) $('etatDemarrage').textContent = (texte ? texte + ' ' : 'Démarrage normal : image 3D et sens des phrases actifs. ') + '(version ' + VERSION_JEU + ')';
+  if ($('etatDemarrage')) $('etatDemarrage').textContent = (texte ? texte + ' ' : 'Démarrage normal : image illustrée et sens des phrases actifs. ') + '(version ' + VERSION_JEU + ')';
 }
 // enlève la barre du navigateur et la barre d'état (causes habituelles d'une bande sombre)
 function pleinEcran() {

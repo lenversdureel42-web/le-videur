@@ -1,33 +1,19 @@
-// Décor 3D, personnages et animations (three.js, sans fichiers 3D externes).
-// Proposition 3 « Marco gros plan » : Marco star à gauche, club doré/magenta
-// en profondeur à droite, porte vitrée entrouverte, file à droite.
-// Cible iPhone plein écran 9:16 en long live (partage d'écran TikTok).
-import * as T from './three.module.min.js';
-export const VERSION_SCENE = 10; // aligné sur l'import scene.js?v=10 de jeu.js
+// Scène animée « ultime » (version 22) : hybride propre inspiré des lives
+// concurrents (guichet du videur à droite avec boutons rouge/vert, visiteur
+// qui marche, pleure recalé, entre par la porte accepté, éjecté au ressort
+// refusé, caméra plan large / zoom verdict) SANS copier leur identité :
+// notre Paradis Club doré/magenta, notre Marco illustré dans son guichet,
+// nos visiteurs bloc stylisés. Même API que la scène v21 : moteur, phrases,
+// mèmes, voix et sécurité inchangés. Cible iPhone 16 Pro Max, cadre 9:16,
+// zones sûres TikTok, long live, descente qualité auto.
+export const VERSION_SCENE = 12; // aligné sur l'import scene.js?v=12 de jeu.js
 
 const rnd = (a, b) => a + Math.random() * (b - a);
-const G = {}; // géométries partagées
-const boite = (w, h, d) => G[`b${w},${h},${d}`] ||= new T.BoxGeometry(w, h, d);
-const cyl = (r1, r2, h, s = 10) => G[`c${r1},${r2},${h},${s}`] ||= new T.CylinderGeometry(r1, r2, h, s);
-const boule = (r, s = 14) => G[`s${r},${s}`] ||= new T.SphereGeometry(r, s, Math.max(8, s - 4));
-const capsule = (r, l) => G[`k${r},${l}`] ||= new T.CapsuleGeometry(r, l, 3, 10);
-const M = {};
-// Phong partout (reflets spéculaires bon marché sur iPhone) ; Standard réservé
-// à quelques surfaces héros (or, verre, sol mouillé, costume de Marco).
-const mat = (c, o) => o ? new T.MeshPhongMaterial({ color: c, shininess: 16, specular: 0x222233, ...o }) : (M[c] ||= new T.MeshPhongMaterial({ color: c, shininess: 16, specular: 0x222233 }));
-const matStd = (c, roughness = .5, metalness = 0, o = {}) => new T.MeshStandardMaterial({ color: c, roughness, metalness, ...o });
-const uni = (c, o = {}) => new T.MeshBasicMaterial({ color: c, ...o });
-const tore = (r, t, arc = Math.PI * 2) => G[`t${r},${t},${arc}`] ||= new T.TorusGeometry(r, t, 10, 26, arc);
-const cone = (r, h, seg = 10) => G[`n${r},${h},${seg}`] ||= new T.ConeGeometry(r, h, seg);
-function mesh(geo, m, x = 0, y = 0, z = 0, parent) {
-  const o = new T.Mesh(geo, m); o.position.set(x, y, z); if (parent) parent.add(o); return o;
-}
-function groupe(x = 0, y = 0, z = 0, parent) { const g = new T.Group(); g.position.set(x, y, z); if (parent) parent.add(g); return g; }
+const borne = (v, a, b) => Math.max(a, Math.min(b, v));
+const lisse = k => k * k * (3 - 2 * k);
 
-/* Qualité d'image adaptative : on vise la netteté maximale iPhone (DPR jusqu'à 3, budget 4,2 Mpx) sans
-   dépasser un budget de pixels, puis on monte/descend selon les fps avec
-   hystérésis (seuils distincts, 2 fenêtres rapides, repos après changement)
-   pour éviter les oscillations sur tablette. */
+/* Qualité d'image adaptative : netteté maximale iPhone (DPR jusqu'à 3,
+   budget 4,2 Mpx), descente/remontée selon les fps avec hystérésis. */
 export function ratioMaxPour(largeur, hauteur, dpr = 1) {
   const pixels = Math.max(1, (largeur || 0) * (hauteur || 0));
   const plafondPixels = Math.sqrt(4200000 / pixels);
@@ -35,195 +21,34 @@ export function ratioMaxPour(largeur, hauteur, dpr = 1) {
 }
 export function qualiteSuivante(ratio, fps, ratioMax, etat = {}) {
   const rapides = etat.rapides || 0, repos = etat.repos || 0;
-  const borne = v => Math.round(Math.max(.85, Math.min(ratioMax, v)) * 100) / 100;
-  if (repos > 0) return { ratio: borne(ratio), rapides: 0, repos: repos - 1 };
-  if (fps < 45 && ratio > .85) return { ratio: borne(ratio - (fps < 28 ? .4 : .2)), rapides: 0, repos: 1 }; // chute franche = descente double
+  const borneR = v => Math.round(Math.max(.85, Math.min(ratioMax, v)) * 100) / 100;
+  if (repos > 0) return { ratio: borneR(ratio), rapides: 0, repos: repos - 1 };
+  if (fps < 45 && ratio > .85) return { ratio: borneR(ratio - (fps < 28 ? .4 : .2)), rapides: 0, repos: 1 };
   if (fps >= 56 && ratio < ratioMax) {
     return rapides + 1 >= 2
-      ? { ratio: borne(ratio + .15), rapides: 0, repos: 1 }
-      : { ratio: borne(ratio), rapides: rapides + 1, repos: 0 };
+      ? { ratio: borneR(ratio + .15), rapides: 0, repos: 1 }
+      : { ratio: borneR(ratio), rapides: rapides + 1, repos: 0 };
   }
-  return { ratio: borne(ratio), rapides: 0, repos: 0 };
+  return { ratio: borneR(ratio), rapides: 0, repos: 0 };
 }
 
-function toile(w, h, dessin) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; dessin(c.getContext('2d'), w, h);
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
-}
-const halo = toile(64, 64, x => {
-  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-});
-function lueur(couleur, sx, sy, x, y, z, parent, opacite = .7) {
-  const s = new T.Sprite(new T.SpriteMaterial({ map: halo, color: couleur, transparent: true, opacity: opacite, blending: T.AdditiveBlending, depthWrite: false }));
-  s.scale.set(sx, sy, 1); s.position.set(x, y, z); parent.add(s); return s;
-}
-
-/* ---------- Personnage articulé ---------- */
-const PEAUX = [0xf1c7a3, 0xd9a577, 0xb57b4f, 0x8a5634, 0x5f3a24, 0xf6d5bc];
-const HAUTS = [0xff3d8b, 0x25c9e8, 0xffd23f, 0x7c4dff, 0x3ddc84, 0xff7043, 0xf4f4f4, 0xe53935, 0x2962ff];
-const BAS = [0x1d1f2e, 0x2b3a67, 0x4a4a55, 0x6d4c41, 0x101014, 0xb0bec5];
-const CHEVEUX = [0x17110d, 0x4a2c17, 0xc98b3a, 0xe8d08a, 0x8d2f1f, 0x2d2d2d, 0xff5fb0, 0x35d0c0];
+const PEAUX = ['#f1c7a3', '#d9a577', '#b57b4f', '#8a5634', '#5f3a24', '#f6d5bc'];
+const HAUTS = ['#ff3d8b', '#25c9e8', '#ffd23f', '#7c4dff', '#3ddc84', '#ff7043', '#f4f4f4', '#e53935', '#2962ff'];
+const BAS = ['#1d1f2e', '#2b3a67', '#4a4a55', '#6d4c41', '#101014', '#b0bec5'];
+const CHEVEUX = ['#17110d', '#4a2c17', '#c98b3a', '#e8d08a', '#8d2f1f', '#2d2d2d', '#ff5fb0', '#35d0c0'];
 export function graine(texte) {
   let h = 2166136261; for (const c of texte) h = Math.imul(h ^ c.codePointAt(0), 16777619);
   return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
 }
-
-function creerPerso(o) {
-  const racine = new T.Group(), corps = groupe(0, 0, 0, racine);
-  const l = o.large || 1, det = !!o.detaille;
-  const peau = det ? matStd(o.peau, .55, 0) : mat(o.peau);
-  const haut = det ? matStd(o.haut, .62, .05) : mat(o.haut);
-  const bas = det ? matStd(o.bas, .7, 0) : mat(o.bas);
-  const chaussure = det ? matStd(o.chaussure || 0x0c0c10, .22, .25) : mat(o.chaussure || 0x0c0c10);
-  const ombre = mesh(G.ombre ||= new T.CircleGeometry(.42, 20), M.ombre ||= uni(0x000000, { transparent: true, opacity: .42, depthWrite: false }), 0, .012, 0, racine);
-  ombre.rotation.x = -Math.PI / 2; ombre.scale.setScalar(l);
-  const bassin = groupe(0, .84, 0, corps);
-  mesh(boite(.37, .19, .23), bas, 0, 0, 0, bassin).scale.x = l;
-  mesh(boite(.38, .045, .24), det ? matStd(0x0a0a0e, .35, .1) : bas, 0, .085, 0, bassin).scale.x = l; // ceinture
-  const jambe = c => {
-    const h = groupe(c * .11 * l, -.02, 0, bassin); mesh(capsule(.088, .27), bas, 0, -.2, 0, h);
-    const g = groupe(0, -.41, 0, h); mesh(capsule(.074, .28), o.short ? peau : bas, 0, -.18, 0, g);
-    if (det) mesh(boite(.012, .5, .012), mat(0x2e2e3a), 0, -.2, .082, g); // pli du pantalon
-    const ch = mesh(boite(.15, .085, .28), chaussure, 0, -.375, .055, g);
-    mesh(boule(.075, 10), chaussure, 0, -.385, .185, g).scale.set(1, .55, 1); // bout arrondi brillant
-    mesh(boite(.155, .025, .29), mat(0x050507), 0, -.425, .055, g); // semelle
-    return { h, g };
-  };
-  const torse = groupe(0, .06, 0, bassin);
-  const buste = mesh(capsule(.205, .24), haut, 0, .26, 0, torse); buste.scale.set(1.1 * l, 1, .74 * l);
-  const poitrine = mesh(boule(.2, 14), haut, 0, .4, .015, torse); poitrine.scale.set(1.12 * l, .78, .72 * l);
-  // main : paume + pouce + doigts (détaillés pour Marco, simplifiés invités)
-  const mainDe = c => {
-    const m = groupe(0, -.3, 0, c);
-    mesh(boule(.072 * l, 10), peau, 0, -.035, 0, m).scale.set(.92, 1.12, .55);
-    const pouce = mesh(capsule(.02 * l, .055), peau, (c === bgRef ? 1 : -1) * .062 * l, -.045, .025, m);
-    pouce.rotation.z = (c === bgRef ? -1 : 1) * .75;
-    const doigts = [];
-    if (det) for (let i = 0; i < 4; i++) {
-      const d = groupe((i - 1.5) * .032 * l, -.105, .01, m);
-      mesh(capsule(.0145 * l, .045 - Math.abs(i - 1.5) * .008), peau, 0, -.032, 0, d);
-      doigts.push(d);
-    } else mesh(boite(.105 * l, .07, .045), peau, 0, -.125, .008, m);
-    m.userData = { pouce, doigts };
-    return m;
-  };
-  let bgRef = null;
-  const bras = c => {
-    const e = groupe(c * (.26 * l + .02), .44, 0, torse); mesh(boule(.098 * l, 12), haut, 0, 0, 0, e); // épaule
-    mesh(capsule(.07 * l, .21), haut, 0, -.155, 0, e);
-    const k = groupe(0, -.31, 0, e); mesh(capsule(.059 * l, .2), o.manches ? haut : peau, 0, -.135, 0, k);
-    if (det) mesh(cyl(.062 * l, .066 * l, .05, 12), mat(0xf4f4f6), 0, -.265, 0, k); // manchette chemise
-    if (c < 0) bgRef = k;
-    const main = mainDe(k);
-    return { e, k, main };
-  };
-  const jg = jambe(-1), jd = jambe(1), bg = bras(-1), bd = bras(1);
-  mesh(cyl(.072, .088, .12), peau, 0, .54, 0, torse); // cou
-  const tete = groupe(0, .58, 0, torse);
-  const crane = mesh(boule(.19, det ? 22 : 16), peau, 0, .155, 0, tete); crane.scale.set(.96, 1.1, .98);
-  mesh(boule(.15, 14), peau, 0, .045, .045, tete).scale.set(1.02, .82, .9); // mâchoire / bas du visage
-  if (det) for (const c of [-1, 1]) mesh(boule(.055, 10), peau, c * .105, .1, .125, tete).scale.set(1, .85, .7); // joues
-  const blanc = M.blanc ||= uni(0xffffff), noir = M.noir ||= uni(0x0b0b10);
-  const irisMat = mat(o.iris || 0x4a2a16);
-  const yeux = [-1, 1].map(c => {
-    const y = groupe(c * .068, .178, .168, tete);
-    mesh(boule(.036, 12), blanc, 0, 0, 0, y).scale.set(1.05, 1.12, .42);
-    mesh(boule(.019, 10), irisMat, 0, .002, .013, y).scale.z = .5;
-    mesh(boule(.0095, 8), noir, 0, .002, .02, y).scale.z = .5;
-    if (det) mesh(boule(.005, 6), blanc, .008, .011, .024, y); // reflet
-    return y;
-  });
-  const sourcils = [-1, 1].map(c => {
-    const s = mesh(boite(.084, .02, .022), mat(o.cheveux === undefined ? 0x1a120c : o.cheveux), c * .07, .235, .176, tete);
-    s.rotation.z = c * -.06; return s;
-  });
-  // nez : arête + pointe + narines discrètes
-  mesh(boite(.026, .07, .03), peau, 0, .145, .185, tete).rotation.x = .18;
-  mesh(boule(.03, 10), peau, 0, .112, .196, tete).scale.set(1.15, .8, .9);
-  if (det) for (const c of [-1, 1]) mesh(boule(.007, 6), mat(0x5a3626), c * .016, .098, .2, tete);
-  // bouche : groupe animable (sourire, dents, ouverture quand ça parle)
-  const bouche = groupe(0, .062, .178, tete);
-  mesh(boite(.082, .026, .014), M.bouche ||= uni(0x6b1f24), 0, 0, 0, bouche);
-  const dents = mesh(boite(.068, .016, .008), blanc, 0, .006, .008, bouche); dents.visible = false;
-  mesh(boite(.05, .01, .008), uni(0xb8565e), 0, -.017, .006, bouche); // lèvre inférieure
-  for (const c of [-1, 1]) { // oreilles + pavillon interne
-    mesh(boule(.042, 10), peau, c * .183, .15, 0, tete).scale.set(.45, 1, .72);
-    if (det) mesh(boule(.024, 8), mat(0xc98a68), c * .196, .15, .008, tete).scale.set(.3, .8, .55);
-  }
-  const chev = o.cheveux === undefined ? null : mat(o.cheveux);
-  if (chev) {
-    if (o.coiffe === 0) mesh(G.calotte ||= new T.SphereGeometry(.203, 16, 10, 0, Math.PI * 2, 0, 1.35), chev, 0, .18, -.012, tete).rotation.x = -.22;
-    else if (o.coiffe === 1) { mesh(G.calotte ||= new T.SphereGeometry(.203, 16, 10, 0, Math.PI * 2, 0, 1.35), chev, 0, .18, -.012, tete).rotation.x = -.25; mesh(capsule(.13, .18), chev, 0, .06, -.11, tete).scale.set(1.35, 1, .6); }
-    else if (o.coiffe === 2) mesh(boule(.26, 16), chev, 0, .28, -.07, tete);
-    else if (o.coiffe === 3) for (let i = -2; i <= 2; i++) mesh(G.pic ||= new T.ConeGeometry(.045, .16, 6), chev, 0, .36 - Math.abs(i) * .02, i * .065, tete);
-    else { mesh(cyl(.19, .2, .11, 14), mat(o.haut), 0, .31, 0, tete); mesh(boite(.22, .025, .14), mat(o.haut), 0, .27, .19, tete); }
-  }
-  const p = { racine, corps, bassin, torse, tete, jg, jd, bg, bd, yeux, sourcils, bouche, dents, phase: rnd(0, 9), pose: {}, cible: 'repos', humeur: 'neutre', parle: 0, clin: rnd(1, 4) };
-  return p;
-}
-
 export function apparence(pseudo) {
-  const r = graine(pseudo), pick = a => a[Math.floor(r() * a.length)];
-  return { peau: pick(PEAUX), haut: pick(HAUTS), bas: pick(BAS), cheveux: pick(CHEVEUX), coiffe: Math.floor(r() * 5), manches: r() < .5, short: r() < .2, large: .9 + Math.floor(r() * 3) * .1, /* 3 carrures : formes 3D réutilisées */ taille: .92 + r() * .13, chaussure: r() < .3 ? 0xf2f2f2 : 0x0c0c10 };
+  const r = graine(String(pseudo || 'spectateur')), pick = t => t[Math.floor(r() * t.length)];
+  return { peau: pick(PEAUX), haut: pick(HAUTS), bas: pick(BAS), cheveux: pick(CHEVEUX),
+    coiffe: Math.floor(r() * 5), manches: r() < .5, short: r() < .2,
+    large: .9 + Math.floor(r() * 3) * .1, taille: .92 + r() * .13,
+    accessoire: Math.floor(r() * 4), motif: Math.floor(r() * 4) };
 }
 
-/* ---------- Poses : angles cibles ---------- */
-// [épaule x, épaule z, coude x, coude z] pour bras gauche puis droit ; torse [x,y] ; tête [x,y,z] ; hanches ; genoux ; hauteur
-const BASE = { bg: [0, -.12, -.15, 0], bd: [0, .12, -.15, 0], torse: [0, 0], tete: [0, 0, 0], hg: [0, 0], hd: [0, 0], kg: 0, kd: 0, y: 0, bal: 0, roulis: 0 };
-const POSE_REPOS = Object.freeze({});
-const POSE_CROIS = Object.freeze({ bg: [-.55, -.02, -.95, 1.25], bd: [-.62, .02, -.85, -1.25], tete: [-.04, 0, 0] });
-const POSES = {
-  repos: () => POSE_REPOS,
-  marche: t => { const s = Math.sin(t * 8.5); return { hg: [-s * .55, 0], hd: [s * .55, 0], kg: Math.max(0, s) * .7, kd: Math.max(0, -s) * .7, bg: [s * .5, -.12, -.3, 0], bd: [-s * .5, .12, -.3, 0], y: Math.abs(Math.cos(t * 8.5)) * .045, torse: [.06, s * .08] }; },
-  crois: () => POSE_CROIS,
-  reflechit: t => ({ bg: [-.45, .05, -.9, 1.2], bd: [-.75, .02, -1.95, -.35], tete: [.04, -.12, .17 + Math.sin(t * 2) * .03], torse: [0, -.08] }),
-  stop: () => POSES_STATIQUES.stop,
-  non: t => ({ bg: [-.55, -.02, -.95, 1.25], bd: [-.62, .02, -.85, -1.25], tete: [0, Math.sin(t * 9) * .42, 0] }),
-  ouvre: () => POSES_STATIQUES.ouvre,
-  preuve: t => ({ bd: [-1.15, .12, -.55, 0], bg: [0, -.55, -1.5, .9], torse: [.06, 0], tete: [0, 0, -.12 + Math.sin(t * 3) * .02] }),
-  pouce: () => POSES_STATIQUES.pouce,
-  facepalm: () => POSES_STATIQUES.facepalm,
-  rire: t => ({ bg: [-.3, -.35, -1.2, .7], bd: [-.3, .35, -1.2, -.7], torse: [-.14 + Math.sin(t * 16) * .05, 0], tete: [-.3, 0, 0] }),
-  salut: t => ({ bd: [-.1, 2.5, -.4, Math.sin(t * 10) * .5], tete: [0, 0, .1] }),
-  // Danse franche et lisible même de dos en partage d'écran : bras levés
-  // haut (avant-bras dépliés, visibles par-dessus les épaules), grands
-  // rebonds, balancement latéral du corps entier et roulis du torse.
-  danse: t => { const s = Math.sin(t * 7.4), c = Math.cos(t * 7.4); return { bg: [-.2 + s * .35, -2.55 - c * .25, -.35, 0], bd: [-.2 - s * .35, 2.55 - c * .25, -.35, 0], torse: [.05, s * .45], tete: [0, -s * .3, s * .2], hg: [-Math.max(0, s) * .65, 0], hd: [-Math.max(0, -s) * .65, 0], kg: Math.max(0, s) * 1.1, kd: Math.max(0, -s) * 1.1, y: Math.abs(c) * .24, bal: s * .16, roulis: s * .22 }; },
-  saut: t => ({ bg: [0, -2.7, -.2, 0], bd: [0, 2.7, -.2, 0], y: Math.abs(Math.sin(t * 6)) * .38, kg: .4, kd: .4, hg: [-.2, 0], hd: [-.2, 0] }),
-  moonwalk: t => { const s = Math.sin(t * 7); return { hg: [s * .4, 0], hd: [-s * .4, 0], kg: Math.max(0, -s) * .8, kd: Math.max(0, s) * .8, torse: [.22, 0], bg: [.4 * s, -.5, -.9, 0], bd: [-.4 * s, .5, -.9, 0], tete: [.15, 0, 0] }; },
-  triste: t => ({ tete: [.5, Math.sin(t * 2) * .12, 0], torse: [.3, 0], bg: [.1, -.05, 0, 0], bd: [.1, .05, 0, 0] }),
-  panique: t => ({ bg: [Math.sin(t * 22) * 1.2, -2.2, -.6, 0], bd: [Math.cos(t * 22) * 1.2, 2.2, -.6, 0], hg: [Math.sin(t * 19) * .8, 0], hd: [-Math.sin(t * 19) * .8, 0], kg: .7, kd: .7 }),
-  doigt: t => ({ bd: [-1.35, .2, -1.65, Math.sin(t * 14) * .45], bg: [-.3, -.35, -1.2, .7], tete: [0, Math.sin(t * 14) * .18, -.06] }),
-  montre: () => POSES_STATIQUES.montre,
-  muscles: t => ({ bg: [0, -1.55, -2.1 - Math.sin(t * 9) * .2, 0], bd: [0, 1.55, -2.1 - Math.sin(t * 9) * .2, 0], tete: [-.12, Math.sin(t * 3) * .3, 0], torse: [-.08, 0] }),
-  baille: t => ({ bg: [-.2, -2.6, -.5, 0], bd: [-1.9, -.1, -2.1, 0], tete: [-.35, 0, .08], torse: [-.12, 0] }),
-  yeux: () => POSES_STATIQUES.yeux,
-  talkie: t => ({ bd: [-.75, .1, -2.25, -.2], tete: [.05, -.2, .18], bg: [0, -.2, -.3, 0], torse: [0, Math.sin(t * 2) * .05] }),
-  calin: () => POSES_STATIQUES.calin,
-  donne: () => POSES_STATIQUES.donne,
-  micro: t => ({ bd: [-.95, -.15, -2.05, 0], bg: [-.3, -1.5 + Math.sin(t * 6) * .4, -.6, 0], tete: [-.2, 0, Math.sin(t * 6) * .2], torse: [0, Math.sin(t * 3) * .25], y: Math.abs(Math.sin(t * 6)) * .06 }),
-  ivre: t => ({ torse: [Math.sin(t * 2.3) * .25, 0], tete: [.2, 0, Math.sin(t * 3.1) * .4], bg: [0, -.6 - Math.sin(t * 2) * .4, -.3, 0], bd: [0, .6 - Math.sin(t * 2) * .4, -.3, 0], hg: [0, -.15], hd: [0, .15] }),
-  supplie: t => ({ bg: [-.95, .25, -1.3, .55], bd: [-.95, -.25, -1.3, -.55], tete: [-.15, 0, Math.sin(t * 3) * .1], torse: [.1, 0] }),
-};
-const POSES_STATIQUES = {
-  stop: Object.freeze({ bd: [-1.5, .28, -.08, 0], bg: [-.25, -.5, -1.35, .55], torse: [.08, -.12], tete: [0, .18, 0], hg: [0, -.08], hd: [0, .08] }),
-  ouvre: Object.freeze({ bd: [-.2, 1.45, -.3, 0], bg: [-.3, -.1, -1.3, 1.1], torse: [.24, .3], tete: [.1, .35, 0] }),
-  pouce: Object.freeze({ bd: [-1.05, .42, -1.25, 0], bg: [-.3, -.45, -1.3, .6], torse: [.04, -.18], tete: [.05, .22, .06] }),
-  facepalm: Object.freeze({ bd: [-1.0, -.28, -2.0, 0], tete: [.3, 0, 0], torse: [.12, 0] }),
-  montre: Object.freeze({ bg: [-1.0, .25, -1.7, .5], tete: [.35, -.3, 0] }),
-  yeux: Object.freeze({ bd: [-1.35, -.45, -2.1, 0], bg: [-1.35, .45, -2.1, 0], tete: [.15, .2, 0] }),
-  calin: Object.freeze({ bg: [-1.35, -.55, -.7, .35], bd: [-1.35, .55, -.7, -.35], torse: [.16, 0], tete: [.1, 0, .2] }),
-  donne: Object.freeze({ bd: [-1.25, .05, -.35, 0], tete: [.15, 0, 0], torse: [.15, 0] }),
-};
-const HUMEURS = { neutre: [0, 0, 1, 1], content: [.02, -.12, 1.5, 1], fache: [-.02, .38, 1.1, 1], surpris: [.04, -.05, .7, 3], doute: [0, 0, .8, 1], triste: [.01, -.3, .9, 1] };
-
-/* Danse synchronisée : Marco et l'invité partagent la même phase, donc
-   rebonds et bras tombent exactement ensemble. Une seule danse à la fois ;
-   à la fin (ou si une nouvelle danse remplace l'ancienne), chacun retrouve
-   sa pose, son humeur et sa phase d'avant — sauf si le déroulement du jeu
-   a déjà changé sa pose entre-temps (verdict, gag…), qu'on ne pirate pas. */
+/* Danse synchronisée : Marco et l'invité partagent la même phase. */
 export function creerGestionDanse({ programmer = setTimeout, annuler = clearTimeout } = {}) {
   let active = null;
   function restaurer() {
@@ -250,696 +75,792 @@ export function creerGestionDanse({ programmer = setTimeout, annuler = clearTime
   return { lancer, arreter, get active() { return !!active; } };
 }
 
-function animerPerso(p, t, dt) {
-  const k = 1 - Math.exp(-dt * 11), pose = (POSES[p.cible] || POSES.repos)(t + p.phase), a = p.pose;
-  for (const n in BASE) {
-    const v = pose[n] !== undefined ? pose[n] : BASE[n];
-    if (Array.isArray(v)) { a[n] ||= [...v]; for (let i = 0; i < v.length; i++) a[n][i] += (v[i] - a[n][i]) * k; }
-    else { a[n] ??= v; a[n] += (v - a[n]) * k; }
-  }
-  const resp = Math.sin((t + p.phase) * 2.1);
-  p.corps.position.y = a.y; p.corps.position.x = a.bal || 0;
-  p.bg.e.rotation.set(a.bg[0], 0, a.bg[1] - resp * .012); p.bg.k.rotation.set(a.bg[2], 0, a.bg[3]);
-  p.bd.e.rotation.set(a.bd[0], 0, a.bd[1] + resp * .012); p.bd.k.rotation.set(a.bd[2], 0, a.bd[3]);
-  p.torse.rotation.set(a.torse[0], a.torse[1], a.roulis || 0); p.torse.scale.y = 1 + resp * .012;
-  p.tete.rotation.set(a.tete[0], a.tete[1] + Math.sin(t * .7 + p.phase) * .06, a.tete[2]);
-  p.jg.h.rotation.set(a.hg[0], 0, a.hg[1]); p.jd.h.rotation.set(a.hd[0], 0, a.hd[1]);
-  p.jg.g.rotation.x = a.kg; p.jd.g.rotation.x = a.kd;
-  // mains : paume face caméra pour « stop », poing + pouce levé pour « pouce »
-  const mainD = p.bd.main, doigts = mainD.userData?.doigts || [];
-  const cibleMainX = p.cible === 'stop' || p.cible === 'salut' ? -1.35 : p.cible === 'pouce' ? -.25 : 0;
-  mainD.rotation.x += (cibleMainX - mainD.rotation.x) * k;
-  const pli = p.cible === 'pouce' ? 1.9 : p.cible === 'stop' || p.cible === 'salut' ? -.12 : .35;
-  for (const d of doigts) d.rotation.x += (pli - d.rotation.x) * k;
-  if (mainD.userData?.pouce) mainD.userData.pouce.rotation.z += (((p.cible === 'pouce') ? .12 : .75) - mainD.userData.pouce.rotation.z) * k;
-  // visage
-  const h = HUMEURS[p.humeur] || HUMEURS.neutre;
-  for (let i = 0; i < 2; i++) {
-    const s = p.sourcils[i];
-    s.position.y += (.235 + h[0] + (p.humeur === 'doute' && i ? .035 : 0) - s.position.y) * k;
-    s.rotation.z += ((i ? 1 : -1) * h[1] - s.rotation.z) * k;
-  }
-  p.clin -= dt; if (p.clin < -.12) p.clin = rnd(1.5, 5);
-  p.yeux[0].scale.y = p.yeux[1].scale.y = p.clin < 0 ? .1 : 1;
-  p.bouche.scale.x += (h[2] - p.bouche.scale.x) * k;
-  p.bouche.scale.y += ((p.parle > 0 ? 1.1 + Math.abs(Math.sin(t * 17)) * 2.4 : h[3]) - p.bouche.scale.y) * Math.min(1, k * 2);
-  if (p.dents) p.dents.visible = p.humeur === 'content' || p.parle > 0;
-  p.parle -= dt;
-}
+/* Positions monde (coordonnées jeu.js héritées) : l'axe X est inversé à
+   l'écran pour la v22 — Marco et son guichet à droite (x négatif), le
+   visiteur au centre, la file qui recule vers la gauche (x positif),
+   la porte au centre-fond (z négatif). */
+const PLACE = [0.55, 0.9];
+const PORTE_X = -0.1;
+const FILE = [[1.5, 0.45], [2.05, 0.18], [2.55, -0.05], [3.0, -0.28], [3.4, -0.5]];
 
-/* ---------- Fusion du décor immobile (moins d'appels graphiques) ---------- */
-function fusionner(groupeSource) {
-  groupeSource.updateMatrixWorld(true);
-  const parMat = new Map();
-  groupeSource.traverse(o => { if (o.isMesh) (parMat.get(o.material) || parMat.set(o.material, []).get(o.material)).push(o); });
-  const out = new T.Group();
-  for (const [m, liste] of parMat) {
-    const pos = [], nor = [], uv = [];
-    for (const o of liste) {
-      const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld);
-      pos.push(g.attributes.position.array); nor.push(g.attributes.normal.array); uv.push(g.attributes.uv.array); g.dispose();
-    }
-    const colle = a => { const r = new Float32Array(a.reduce((s, x) => s + x.length, 0)); let i = 0; for (const x of a) { r.set(x, i); i += x.length; } return r; };
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.BufferAttribute(colle(pos), 3)); g.setAttribute('normal', new T.BufferAttribute(colle(nor), 3)); g.setAttribute('uv', new T.BufferAttribute(colle(uv), 2));
-    out.add(new T.Mesh(g, m));
-  }
-  return out;
-}
-
-/* ---------- Scène ---------- */
 export function creerScene(canvas) {
-  const rendu = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  rendu.outputColorSpace = T.SRGBColorSpace;
-  rendu.toneMapping = T.ACESFilmicToneMapping; rendu.toneMappingExposure = 1.14; // néons riches sans brûler les dorés
-  let contextePerdu = false, rechargement = false, bandeauContexte = null;
-  canvas.addEventListener('webglcontextlost', e => {
-    e.preventDefault(); // permet la restauration par le navigateur
-    contextePerdu = true;
-    if (!bandeauContexte && canvas.parentElement) {
-      bandeauContexte = document.createElement('div');
-      bandeauContexte.setAttribute('role', 'alert');
-      bandeauContexte.style.cssText = 'position:absolute;left:3cqw;right:3cqw;top:34cqh;z-index:9;background:#2a0a3df2;border:2px solid #ff2d95;border-radius:3cqh;padding:1.2cqh 3cqw;text-align:center;font-weight:800;font-size:min(4.2cqw,2.2cqh);color:#fff';
-      bandeauContexte.textContent = '⚠️ Image 3D perdue (contexte WebGL). Marco continue en coulisses ; si l’image ne revient pas, recharge la page.';
-      const b = document.createElement('button');
-      b.textContent = 'Recharger la page';
-      b.style.cssText = 'display:block;margin:1cqh auto 0;padding:10px 18px;border:0;border-radius:12px;background:linear-gradient(90deg,#ff2d95,#7c4dff);color:#fff;font-weight:800;font-size:15px';
-      b.onclick = () => location.reload();
-      bandeauContexte.append(b);
-      canvas.parentElement.append(bandeauContexte);
-    }
-  });
-  canvas.addEventListener('webglcontextrestored', () => {
-    contextePerdu = false;
-    if (bandeauContexte) bandeauContexte.firstChild.textContent = 'Image 3D retrouvée : rechargement propre de la page…';
-    if (!rechargement) { rechargement = true; setTimeout(() => location.reload(), 600); }
-  });
-  let ratioMax = ratioMaxPour(canvas.clientWidth, canvas.clientHeight, devicePixelRatio || 1);
-  let ratio = Math.min(2.2, ratioMax); // iPhone : départ très net, montée vers 3 si ça tient, descente auto sinon
-  rendu.setPixelRatio(ratio);
-  const scene = new T.Scene(); scene.background = new T.Color(0x0d0722); scene.fog = new T.Fog(0x0d0722, 14, 32);
-  const camera = new T.PerspectiveCamera(42, 9 / 16, .1, 60);
-
-  // Éclairage borné : 1 hémisphérique + 1 directionnelle + 3 points, aucune
-  // ombre temps réel (ombres blob sous les personnages).
-  scene.add(new T.HemisphereLight(0x8a7cff, 0x2a1030, 1.25));
-  const cle = new T.DirectionalLight(0xffe3c0, 1.9); cle.position.set(-2.5, 5, 7); scene.add(cle); // clé chaude sur Marco
-  const rose = new T.PointLight(0xff2d95, 16, 10); rose.position.set(.8, 3.1, -.4); scene.add(rose); // magenta porte/enseigne
-  const cyan = new T.PointLight(0x1fe0ff, 12, 9); cyan.position.set(-2.6, 2.8, .8); scene.add(cyan); // néons cyan à gauche
-  const interieur = new T.PointLight(0xffb84d, 12, 7); interieur.position.set(.72, 2.1, -2.2); scene.add(interieur); // doré intérieur
-  const PORTE_X = .72, MARCO_X = -.52, MARCO_Z = 1.05;
-  let niveauDegrade = 0, compteurLent = 0, compteurRapide = 0; // paliers dégradés auto (fps bas prolongés)
-  let batterieFaible = false;
+  let ctx = canvas.getContext('2d', { alpha: false }); // échangeable pour le cache statique
+  if (!ctx) throw new Error('Canvas 2D indisponible');
+  let W = 0, H = 0, ratio = 2, ratioMax = 3, fps = 60, niveauDegrade = 0;
+  let batterieFaible = false, contextePerdu = false;
   try { navigator.getBattery?.().then(b => { const maj = () => batterieFaible = !b.charging && b.level < .25; maj(); b.addEventListener?.('levelchange', maj); b.addEventListener?.('chargingchange', maj); }).catch(() => {}); } catch {}
 
-  const decor = new T.Group();
-  const marbre = toile(512, 512, (x, w, h) => {
-    x.fillStyle = '#14102a'; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 46; i++) { // veines dorées / violettes du marbre noir
-      x.strokeStyle = i % 3 ? 'rgba(120,90,200,.20)' : 'rgba(217,169,58,.28)'; x.lineWidth = 1 + Math.random() * 2;
-      x.beginPath(); let px = Math.random() * w, py = 0; x.moveTo(px, py);
-      while (py < h) { px += (Math.random() - .5) * 70; py += 40 + Math.random() * 60; x.lineTo(px, py); } x.stroke();
-    }
-    x.strokeStyle = 'rgba(217,169,58,.35)'; x.lineWidth = 3;
-    for (let i = 0; i <= 2; i++) { x.beginPath(); x.moveTo(i * 256, 0); x.lineTo(i * 256, h); x.stroke(); x.beginPath(); x.moveTo(0, i * 256); x.lineTo(w, i * 256); x.stroke(); }
-  });
-  marbre.wrapS = marbre.wrapT = T.RepeatWrapping; marbre.repeat.set(2.4, 2.4);
-  const mur = matStd(0xffffff, .38, .12, { map: marbre });
-  const or = matStd(0xd9a93a, .3, .75, { emissive: 0x3a2800 });
-  const orClair = matStd(0xf2c65c, .24, .8, { emissive: 0x4a3200 });
-  const noirLaque = matStd(0x100e1c, .3, .3);
-  // façade : ouverture de porte 1,7 × 3,0 centrée en PORTE_X (centre-droit)
-  mesh(boite(4.3, 7.6, .35), mur, -2.28, 3.8, -1.85, decor);
-  mesh(boite(3.1, 7.6, .35), mur, 3.12, 3.8, -1.85, decor);
-  mesh(boite(1.7, 4.6, .35), mur, PORTE_X, 5.3, -1.85, decor);
-  mesh(boite(9.4, .28, .5), noirLaque, .2, 6.05, -1.8, decor); // corniche
-  mesh(boite(9.4, .07, .54), or, .2, 5.88, -1.8, decor);
-  // encadrement doré de la porte + colonnes + auvent
-  for (const c of [-1, 1]) {
-    mesh(boite(.14, 3.15, .46), or, PORTE_X + c * .92, 1.57, -1.78, decor);
-    mesh(cyl(.09, .11, 3.15, 12), noirLaque, PORTE_X + c * 1.12, 1.57, -1.62, decor);
-    mesh(cyl(.13, .13, .09, 12), orClair, PORTE_X + c * 1.12, 3.12, -1.62, decor);
-    mesh(cyl(.13, .15, .12, 12), or, PORTE_X + c * 1.12, .06, -1.62, decor);
+  /* ---------- Images illustrées ---------- */
+  const images = {};
+  for (const nom of ['fond-club', 'marco-neutre', 'marco-oui', 'marco-non']) {
+    const im = new Image(); im.decoding = 'async';
+    im.src = new URL('./' + nom + '.webp?v=22', import.meta.url).href;
+    images[nom] = im;
   }
-  mesh(boite(2.0, .15, .48), or, PORTE_X, 3.12, -1.78, decor);
-  const auvent = mesh(boite(2.5, .09, .85), noirLaque, PORTE_X, 3.32, -1.42, decor); auvent.rotation.x = .1;
-  mesh(boite(2.5, .045, .06), orClair, PORTE_X, 3.27, -1.02, decor);
-  for (let i = 0; i < 7; i++) mesh(boule(.032, 8), uni(0xffd98a), PORTE_X - .96 + i * .32, 3.22, -1.0, decor); // ampoules auvent
-  // néons cyan à gauche (derrière Marco), magenta sous l'enseigne
-  const neonCyan = uni(0x1fe0ff, { transparent: true }), neonRose = uni(0xff2d95, { transparent: true }), neonOr = uni(0xffc766, { transparent: true });
-  for (const [y, len] of [[2.95, 3.4], [3.35, 2.7]]) mesh(boite(len, .045, .04), neonCyan, -2.3, y, -1.65, decor);
-  mesh(boite(.045, 2.2, .04), neonCyan, -3.95, 1.9, -1.65, decor);
-  mesh(boite(2.5, .04, .04), neonRose, .86, 3.02, -1.64, decor);
-  mesh(boite(.04, 1.7, .04), neonRose, 2.35, 2.0, -1.64, decor);
-  // appliques chaudes de part et d'autre de la porte
-  for (const x of [PORTE_X - 1.38, PORTE_X + 1.38]) {
-    mesh(boite(.09, .52, .07), or, x, 2.2, -1.64, decor);
-    mesh(capsule(.045, .3), uni(0xffe2a8), x, 2.2, -1.58, decor);
-  }
-  // fenêtres chaudes à gauche, skyline au-dessus / à droite
-  const vitre = uni(0x2c2154), allumee = uni(0xffc766);
-  for (const [x, y] of [[-3.1, 4.6], [-1.9, 4.6], [-3.1, 5.45], [-1.9, 5.45], [2.9, 4.7], [2.9, 5.5]]) {
-    mesh(boite(.72, .68, .04), or, x, y, -1.66, decor);
-    mesh(boite(.62, .58, .04), Math.random() < .65 ? allumee : vitre, x, y, -1.64, decor);
-  }
-  const nuit = mat(0x120b2a);
-  for (let i = 0; i < 7; i++) {
-    const x = -5.4 + i * 1.8 + rnd(-.3, .3), h = rnd(6.5, 10.5);
-    mesh(boite(rnd(1.1, 1.7), h, 1), nuit, x, h / 2, -6.5, decor);
-    for (let k = 0; k < 5; k++) mesh(boite(.13, .18, .02), allumee, x + rnd(-.4, .4), rnd(4.5, h - .4), -5.98, decor);
-  }
-  // sol mouillé : dalles sombres + reflets simulés (stries additives, pas de vrai reflet)
-  const dalles = toile(512, 512, (x, w, h) => {
-    x.fillStyle = '#12101f'; x.fillRect(0, 0, w, h);
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { x.fillStyle = `hsl(${255 + Math.random() * 25},32%,${9 + Math.random() * 5}%)`; x.fillRect(i * 128 + 3, j * 128 + 3, 122, 122); }
-    for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(190,200,255,${Math.random() * .16})`; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-  });
-  dalles.wrapS = dalles.wrapT = T.RepeatWrapping; dalles.repeat.set(5, 4);
-  mesh(boite(26, .2, 18), matStd(0xffffff, .24, .35, { map: dalles }), 0, -.1, 2.5, decor);
-  const reflets = [];
-  const strie = (c, x, z, w, l, op) => {
-    const m = mesh(new T.PlaneGeometry(w, l), uni(c, { transparent: true, opacity: op, blending: T.AdditiveBlending, depthWrite: false, map: halo }), x, .018, z, scene);
-    m.rotation.x = -Math.PI / 2; m.matrixAutoUpdate = false; m.updateMatrix(); reflets.push(m); return m;
-  };
-  strie(0xffc766, .86, -.5, 1.0, 3.6, .34); // enseigne dorée dans le sol
-  strie(0xff2d95, PORTE_X, -.15, 1.5, 3.2, .3); // porte magenta
-  strie(0x1fe0ff, -1.9, .7, .8, 3.4, .26); // néons cyan
-  strie(0xffd98a, 2.1, .4, .55, 2.6, .26); // lampadaire
-  // tapis rouge de la porte vers l'invité, bordures dorées
-  const tapis = groupe(.5, 0, .5, decor); tapis.rotation.y = .07;
-  mesh(boite(1.18, .025, 5.4), mat(0x8f0f38, { emissive: 0x26000c }), 0, .012, 0, tapis);
-  for (const s of [-.61, .61]) mesh(boite(.05, .03, 5.4), or, s, .014, 0, tapis);
-  // poteaux dorés + cordons velours : le long de la file (à droite) et devant la façade gauche
-  const velours = mat(0xb01038, { emissive: 0x2c000a });
-  const cordon = pts => {
-    pts.forEach(([x, z], i) => {
-      mesh(cyl(.16, .18, .05, 12), or, x, .025, z, decor); mesh(cyl(.032, .032, .92, 10), orClair, x, .5, z, decor); mesh(boule(.065, 12), orClair, x, 1.0, z, decor);
-      if (i) { const [ax, az] = pts[i - 1];
-        mesh(new T.TubeGeometry(new T.QuadraticBezierCurve3(new T.Vector3(ax, .94, az), new T.Vector3((ax + x) / 2, .68, (az + z) / 2), new T.Vector3(x, .94, z)), 12, .03, 6), velours, 0, 0, 0, decor); }
-    });
-  };
-  cordon([[1.06, 1.3], [1.1, .5], [1.14, -.3], [1.18, -1.1]]);
-  cordon([[-.42, -.95], [-1.25, -1.05], [-2.1, -1.1]]);
-  // plantes en pots dorés + palmier en arrière-plan droit
-  const feuille = mat(0x1e7a4a), feuille2 = mat(0x2ea866);
-  const plante = (x, z, e = 1) => {
-    mesh(cyl(.21 * e, .15 * e, .42 * e, 12), or, x, .21 * e, z, decor);
-    mesh(cyl(.23 * e, .23 * e, .05 * e, 12), noirLaque, x, .44 * e, z, decor);
-    for (let i = 0; i < 9; i++) {
-      const a = i / 9 * Math.PI * 2, f = mesh(cone(.09 * e, .78 * e, 6), i % 2 ? feuille : feuille2, x + Math.cos(a) * .13 * e, .78 * e, z + Math.sin(a) * .13 * e, decor);
-      f.rotation.set(Math.sin(a) * .55, 0, -Math.cos(a) * .55); f.scale.z = .38;
-    }
-    mesh(boule(.17 * e, 10), feuille, x, .62 * e, z, decor).scale.y = .8;
-  };
-  plante(-.48, -1.28, 1.05); plante(1.98, -1.3, 1.1); plante(1.78, 1.72, .85);
-  { // palmier silhouette + néon cyan, coin haut droit
-    let px = 2.62, py = 0;
-    for (let i = 0; i < 5; i++) { const seg = mesh(cyl(.055, .075, .95, 8), mat(0x1c2a30), px, py + .47, -.7, decor); seg.rotation.z = -.09; px += .085; py += .92; }
-    for (let i = 0; i < 8; i++) {
-      const a = i / 8 * Math.PI * 2, f = mesh(cone(.13, 1.5, 6), mat(0x14503e), px + Math.cos(a) * .55, py + .28 - Math.abs(Math.sin(a)) * .18, -.7 + Math.sin(a) * .3, decor);
-      f.rotation.set(Math.sin(a) * .9, 0, Math.PI / 2.4 - Math.cos(a) * .75); f.scale.z = .22;
-    }
-  }
-  // lampadaire chaud à droite (rue en profondeur)
-  mesh(cyl(.045, .065, 3.3, 10), noirLaque, 2.35, 1.65, -.15, decor);
-  mesh(boule(.13, 12), uni(0xffe2a8), 2.35, 3.42, -.15, decor);
-  mesh(cyl(.16, .16, .05, 12), or, 2.35, 3.56, -.15, decor);
-  const decorFusionne = fusionner(decor);
-  decorFusionne.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); // décor fixe
-  scene.add(decorFusionne);
-  lueur(0xffd98a, 1.5, 1.5, PORTE_X - 1.38, 2.2, -1.5, scene, .55);
-  lueur(0xffd98a, 1.5, 1.5, PORTE_X + 1.38, 2.2, -1.5, scene, .55);
-  lueur(0xffd98a, 1.7, 1.7, 2.35, 3.42, -.05, scene, .6);
-  lueur(0x1fe0ff, 3.6, .8, -2.3, 3.15, -1.55, scene, .3);
-  // enseigne 3D dorée/magenta en haut à droite (le nom reste aussi en HTML)
-  const plaque = groupe(.86, 3.68, -1.66, scene); plaque.rotation.y = -.05;
-  mesh(boite(2.5, 1.28, .09), noirLaque, 0, 0, -.05, plaque);
-  mesh(boite(2.56, .05, .05), orClair, 0, .66, 0, plaque); mesh(boite(2.56, .05, .05), orClair, 0, -.66, 0, plaque);
-  mesh(boite(.05, 1.32, .05), orClair, -1.28, 0, 0, plaque); mesh(boite(.05, 1.32, .05), orClair, 1.28, 0, 0, plaque);
-  const arc = mesh(tore(.62, .028, Math.PI), orClair, 0, .64, 0, plaque);
-  const enseigneTex = toile(1024, 512, x => {
-    x.clearRect(0, 0, 1024, 512); x.textAlign = 'center';
-    x.fillStyle = '#f2c65c'; x.shadowColor = '#ffb84d'; x.shadowBlur = 26;
-    x.beginPath(); // couronne
-    x.moveTo(452, 118); x.lineTo(452, 58); x.lineTo(492, 96); x.lineTo(512, 44); x.lineTo(532, 96); x.lineTo(572, 58); x.lineTo(572, 118); x.closePath(); x.fill();
-    const grad = x.createLinearGradient(0, 130, 0, 320); grad.addColorStop(0, '#ffe9a8'); grad.addColorStop(.55, '#f2c65c'); grad.addColorStop(1, '#b97e1e');
-    x.fillStyle = grad; x.font = '900 138px Georgia, "Times New Roman", serif';
-    x.fillText('LE PARADIS', 512, 292);
-    x.shadowColor = '#ff2d95'; x.shadowBlur = 34; x.fillStyle = '#ff5fb0';
-    x.font = '900 122px Georgia, "Times New Roman", serif';
-    x.fillText('— CLUB —', 512, 432);
-  });
-  const enseigneMesh = mesh(new T.PlaneGeometry(2.42, 1.21), uni(0xffffff, { map: enseigneTex, transparent: true }), 0, 0, .02, plaque);
-  plaque.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); });
-  const haloEnseigne = lueur(0xffb84d, 3.6, 2.0, .86, 3.68, -1.45, scene, .34);
-  lueur(0xff2d95, 2.6, 1.1, .86, 3.38, -1.42, scene, .26);
-  // intérieur doré/magenta derrière la porte vitrée : lustre, piste, silhouettes
-  const interieurTex = toile(512, 768, x => {
-    const g = x.createLinearGradient(0, 0, 0, 768); g.addColorStop(0, '#3a0a4d'); g.addColorStop(.55, '#7a1058'); g.addColorStop(1, '#2a0645');
-    x.fillStyle = g; x.fillRect(0, 0, 512, 768);
-    const r = x.createRadialGradient(256, 210, 10, 256, 210, 260); r.addColorStop(0, 'rgba(255,217,138,.95)'); r.addColorStop(.4, 'rgba(255,150,80,.35)'); r.addColorStop(1, 'rgba(255,150,80,0)');
-    x.fillStyle = r; x.fillRect(0, 0, 512, 768);
-    x.fillStyle = '#ffe9a8';
-    for (let i = 0; i < 90; i++) { x.globalAlpha = .35 + Math.random() * .65; x.beginPath(); x.arc(256 + (Math.random() - .5) * 300, 90 + Math.random() * 260, 2 + Math.random() * 4, 0, 7); x.fill(); }
-    x.globalAlpha = 1;
-    for (let i = 0; i < 7; i++) { x.fillStyle = ['#ff2d95', '#1fe0ff', '#ffd23f'][i % 3]; x.globalAlpha = .5; x.beginPath(); x.arc(60 + i * 66, 620, 26, 0, 7); x.fill(); }
-    x.globalAlpha = 1;
-  });
-  mesh(new T.PlaneGeometry(2.1, 3.3), uni(0xffffff, { map: interieurTex }), PORTE_X, 1.62, -3.15, scene).matrixAutoUpdate = false;
-  const feux = [0xff2d95, 0xffd23f, 0x1fe0ff, 0xff8a3d].map((c, i) => lueur(c, 1.15, 1.15, PORTE_X - .55 + i * .37, 1.5 + (i % 2) * .8, -2.95, scene, .75));
-  const ombres = [-.48, 0, .48].map((dx, i) => { const g = groupe(PORTE_X + dx, 0, -2.62 - (i % 2) * .18, scene), m = uni(0x14031f); mesh(capsule(.16, .58), m, 0, .88, 0, g); mesh(boule(.145, 10), m, 0, 1.54, 0, g); return g; });
-  // portes vitrées dorées, entrouvertes au repos
-  const verre = matStd(0x9fd8e8, .12, .4, { transparent: true, opacity: .3, emissive: 0x35102e });
-  const portes = [-1, 1].map(c => {
-    const pivot = groupe(PORTE_X + c * .85, 0, -1.72, scene);
-    const px = -c * .425;
-    mesh(boite(.85, 3.0, .045), verre, px, 1.5, 0, pivot);
-    mesh(boite(.88, .1, .08), or, px, 2.97, 0, pivot); mesh(boite(.88, .14, .08), or, px, .07, 0, pivot);
-    mesh(boite(.07, 3.0, .08), or, px + c * .4, 1.5, 0, pivot); mesh(boite(.07, 3.0, .08), or, px - c * .4, 1.5, 0, pivot);
-    mesh(boite(.85, .06, .07), or, px, 1.02, 0, pivot);
-    mesh(cyl(.024, .024, .62, 10), orClair, px - c * .3, 1.42, .1, pivot); // poignée verticale
-    mesh(boule(.04, 10), orClair, px - c * .3, 1.74, .1, pivot); mesh(boule(.04, 10), orClair, px - c * .3, 1.1, .1, pivot);
-    return pivot;
-  });
-  const lumiereSol = mesh(new T.PlaneGeometry(1.9, 2.6), uni(0xff2d95, { transparent: true, opacity: .12, blending: T.AdditiveBlending, depthWrite: false, map: halo }), PORTE_X, .03, -.75, scene); lumiereSol.rotation.x = -Math.PI / 2;
-  // étoiles
-  const et = new Float32Array(360); for (let i = 0; i < 360; i += 3) { et[i] = rnd(-15, 15); et[i + 1] = rnd(5.5, 14); et[i + 2] = -12; }
-  const geoEt = new T.BufferGeometry(); geoEt.setAttribute('position', new T.BufferAttribute(et, 3));
-  const etoiles = new T.Points(geoEt, new T.PointsMaterial({ color: 0xcfd6ff, size: .07, fog: false }));
-  scene.add(etoiles);
-  // faisceaux doré / magenta (coupés en mode dégradé)
-  const faisceaux = [[2.3, 0xffb84d], [-2.5, 0xff2d95]].map(([x, c]) => {
-    const g = new T.ConeGeometry(.85, 9, 14, 1, true); g.translate(0, -4.5, 0);
-    return mesh(g, uni(c, { transparent: true, opacity: .06, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }), x, 7, -2.4, scene);
-  });
-  // confettis bornés, réutilisés en anneau
-  const NC = 340, confettis = new T.InstancedMesh(new T.PlaneGeometry(.07, .1), uni(0xffffff, { side: T.DoubleSide }), NC);
-  const vit = [], teintes = [0xff2d95, 0x1fe0ff, 0xffd23f, 0xf2c65c, 0x3ddc84].map(c => new T.Color(c));
-  const rien = new T.Matrix4().makeScale(0, 0, 0);
-  for (let i = 0; i < NC; i++) { confettis.setMatrixAt(i, rien); confettis.setColorAt(i, teintes[i % 5]); vit.push({ p: new T.Vector3(), v: new T.Vector3(), vie: 0, r: rnd(0, 6) }); }
-  confettis.frustumCulled = false; scene.add(confettis);
-  let suivant = 0;
-  function pluie(n, x = .4, y = 2.8, z = 0) {
-    n = Math.max(1, Math.round(n * [1, .6, .35, .18][niveauDegrade])); // borné + paliers dégradés
-    for (let i = 0; i < n; i++) { const c = vit[suivant = (suivant + 1) % NC]; c.p.set(x + rnd(-.3, .3), y, z + rnd(-.3, .3)); c.v.set(rnd(-1.8, 1.8), rnd(.5, 3.8), rnd(-1.2, 1.5)); c.vie = rnd(1.8, 3.2); }
-  }
-  const mtx = new T.Object3D();
+  const prete = im => im && im.complete && im.naturalWidth > 0;
 
-  /* ---------- Acteurs ---------- */
-  const videur = creerPerso({ peau: 0x9a6540, iris: 0x3a2110, haut: 0x14141c, bas: 0x17171f, large: 1.42, manches: true, detaille: true });
-  videur.racine.scale.setScalar(1.36); videur.racine.position.set(MARCO_X, 0, MARCO_Z); videur.racine.rotation.y = .34;
-  videur.tete.scale.setScalar(1.24);
-  let lunettes, dents, joues, machoire;
-  {
-    const t = videur.tete, v = videur.torse;
-    const peauM = matStd(0x9a6540, .5, 0), craneRase = matStd(0x8a5638, .34, 0); // crâne rasé, léger reflet
-    mesh(G.calotteRase ||= new T.SphereGeometry(.196, 22, 12, 0, Math.PI * 2, 0, 1.5), craneRase, 0, .162, -.008, t).rotation.x = -.3;
-    // barbe pleine volumique : masse mâchoire + menton + favoris + moustache
-    const barbe = matStd(0x1d130c, .82, 0);
-    machoire = groupe(0, .1, .02, t);
-    mesh(boule(.165, 18), barbe, 0, -.045, .045, machoire).scale.set(1.04, .92, .95);
-    mesh(boule(.11, 14), barbe, 0, -.13, .09, machoire).scale.set(1.05, .85, .9); // pointe du menton
-    for (const c of [-1, 1]) {
-      mesh(boule(.085, 12), barbe, c * .125, -.01, .05, machoire).scale.set(.72, 1.25, .9); // joues barbues
-      mesh(boite(.035, .16, .07), barbe, c * .168, .09, .015, t); // favoris
-      const mo = mesh(capsule(.021, .055), barbe, c * .042, .1, .212, t); mo.rotation.z = c * 1.15; mo.rotation.y = c * -.25; // moustache
-    }
-    // sourire : bouche relevée par-dessus la barbe, dents visibles quand content/parle
-    videur.bouche.position.set(0, .06, .232);
-    dents = videur.dents;
-    joues = [-1, 1].map(c => { const j = mesh(boule(.032, 8), uni(0xff5a6e, { transparent: true, opacity: .7 }), c * .125, .125, .155, t); j.scale.set(1.3, .8, .3); j.visible = false; return j; });
-    videur.sourcils.forEach(s2 => { s2.scale.set(1.35, 1.9, 1.3); s2.position.y = .242; s2.position.z = .188; s2.material = barbe; });
-    // lunettes noires rectangulaires : monture fine + verres teintés, pas un masque
-    lunettes = groupe(0, 0, 0, t);
-    const monture = matStd(0x0a0a0e, .3, .2), verreL = uni(0xbfd9e8, { transparent: true, opacity: .13, depthWrite: false });
-    for (const c of [-1, 1]) {
-      const cx = c * .072;
-      mesh(boite(.118, .014, .014), monture, cx, .222, .2, lunettes);
-      mesh(boite(.118, .014, .014), monture, cx, .138, .2, lunettes);
-      mesh(boite(.014, .09, .014), monture, cx - .055, .18, .2, lunettes);
-      mesh(boite(.014, .09, .014), monture, cx + .055, .18, .2, lunettes);
-      mesh(new T.PlaneGeometry(.104, .076), verreL, cx, .18, .198, lunettes);
-      const branche = mesh(boite(.012, .012, .19), monture, c * .158, .212, .105, lunettes); branche.rotation.y = -c * .18;
-    }
-    mesh(boite(.04, .013, .014), monture, 0, .21, .202, lunettes); // pont
-    // oreillette (côté écran gauche) + fil spiralé jusqu'au talkie poitrine
-    mesh(boule(.03, 10), monture, -.2, .152, .01, t).scale.set(.6, 1, .8);
-    mesh(cyl(.008, .008, .07, 6), monture, -.205, .1, .005, t);
-    const spirale = [];
-    for (let i = 0; i <= 72; i++) {
-      const k = i / 72, a = k * Math.PI * 14;
-      spirale.push(new T.Vector3(-.205 + k * .42 + Math.cos(a) * .016, .075 - k * .34 + Math.sin(a) * .01, .03 + k * .13 + Math.sin(a) * .016));
-    }
-    mesh(new T.TubeGeometry(new T.CatmullRomCurve3(spirale), 110, .006, 5), monture, 0, 0, 0, t);
-    // costume : chemise blanche, revers satin, nœud papillon noir (proposition 3)
-    const chemise = matStd(0xf4f2ec, .55, 0), satin = matStd(0x1e1e2a, .28, .15);
-    mesh(boite(.17, .42, .03), chemise, 0, .3, .224, v).rotation.x = -.06;
-    for (const c of [-1, 1]) {
-      const revers = mesh(boite(.11, .4, .025), satin, c * .13, .33, .23, v);
-      revers.rotation.z = c * .3; revers.rotation.y = c * -.22;
-      const noeud = mesh(cone(.052, .11, 4), satin, c * .062, .545, .238, v); // ailes du nœud papillon
-      noeud.rotation.z = c * Math.PI / 2; noeud.scale.set(1, 1, .45);
-      mesh(boite(.1, .035, .02), satin, c * .21, .06, .185, v).rotation.y = c * -.3; // poches basses
-    }
-    mesh(boule(.032, 10), satin, 0, .545, .245, v).scale.set(1, .85, .7); // nœud central
-    for (let i = 0; i < 4; i++) mesh(boule(.011, 8), mat(0xd8d4c8), 0, .44 - i * .1, .248, v); // boutons chemise
-    for (let i = 0; i < 2; i++) mesh(cyl(.02, .02, .014, 10), monture, -.105, .14 - i * .13, .242, v).rotation.x = Math.PI / 2; // boutons veste
-    mesh(boite(.09, .02, .015), satin, .2, .42, .2, v).rotation.y = -.32; // poche poitrine
-    mesh(boite(.055, .045, .01), uni(0xf2c65c), .2, .455, .205, v).rotation.set(0, -.32, .25); // pochette dorée
-    mesh(boite(.09, .055, .02), or, 0, -.015, .145, videur.bassin); // boucle de ceinture dorée
-    // badge doré SÉCURITÉ / MARCO (côté écran gauche)
-    const badgeTex = toile(256, 300, x => {
-      x.clearRect(0, 0, 256, 300);
-      const g = x.createLinearGradient(0, 0, 0, 300); g.addColorStop(0, '#ffe9a8'); g.addColorStop(.5, '#f2c65c'); g.addColorStop(1, '#b97e1e');
-      x.fillStyle = g; x.strokeStyle = '#7a5410'; x.lineWidth = 7;
-      x.beginPath(); x.moveTo(128, 12); x.lineTo(228, 52); x.lineTo(228, 150); x.quadraticCurveTo(228, 238, 128, 288); x.quadraticCurveTo(28, 238, 28, 150); x.lineTo(28, 52); x.closePath(); x.fill(); x.stroke();
-      x.fillStyle = '#3a2800'; x.textAlign = 'center'; x.font = '900 37px system-ui, sans-serif';
-      x.fillText('SÉCURITÉ', 128, 88);
-      x.font = '74px system-ui, sans-serif'; x.fillText('★', 128, 168);
-      x.font = '900 42px system-ui, sans-serif'; x.fillText('MARCO', 128, 232);
-    });
-    const badge = mesh(new T.PlaneGeometry(.155, .182), uni(0xffffff, { map: badgeTex, transparent: true }), -.215, .36, .218, v);
-    badge.rotation.y = -.34; badge.rotation.z = .05;
-    // talkie-walkie sur la poitrine (côté écran droit) + antenne + molette
-    const talkie = groupe(.228, .34, .2, v); talkie.rotation.y = .34; talkie.rotation.z = -.06;
-    mesh(boite(.085, .15, .045), monture, 0, 0, 0, talkie);
-    mesh(boite(.06, .07, .012), mat(0x2c2c38), 0, .012, .028, talkie);
-    for (let i = 0; i < 3; i++) mesh(boite(.05, .008, .006), mat(0x55556a), 0, .035 - i * .022, .036, talkie);
-    mesh(cyl(.007, .009, .17, 6), monture, -.028, .155, 0, talkie);
-    mesh(cyl(.02, .02, .025, 10), monture, .028, .088, 0, talkie);
-    mesh(boule(.011, 8), uni(0xff3355), .028, .062, .026, talkie);
-    // montre au poignet gauche de Marco (écran droit)
-    const montre = mesh(tore(.062, .016), monture, 0, -.245, 0, videur.bd.k); montre.rotation.x = Math.PI / 2;
-    mesh(cyl(.038, .038, .018, 14), or, 0, -.245, .055, videur.bd.k).rotation.x = Math.PI / 2;
-  }
-  videur.cible = 'crois'; scene.add(videur.racine);
-
-  const PLACE = [.48, .12]; // invité présenté au centre-droit, face à Marco
-  const FILE = [[1.22, .78], [1.34, .08], [1.43, -.62], [1.5, -1.28], [1.55, -1.88]]; // file à droite, en profondeur derrière le cordon
-  const acteurs = new Set(), taches = new Set();
-  let generationScene = 0; // annulation Passer/Vider
-
-  function etiquette(nom) {
-    const graphemes = typeof Intl !== 'undefined' && Intl.Segmenter
-      ? [...new Intl.Segmenter('fr', { granularity: 'grapheme' }).segment(nom)].map(x => x.segment)
-      : Array.from(nom);
-    const court = graphemes.length > 14 ? graphemes.slice(0, 13).join('') + '…' : nom;
-    const t = toile(512, 128, x => {
-      x.font = '800 64px system-ui, sans-serif'; const w = Math.min(496, x.measureText(court).width + 56);
-      x.fillStyle = 'rgba(12,6,30,.88)'; x.beginPath(); if (x.roundRect) x.roundRect((512 - w) / 2, 14, w, 100, 50); else x.rect((512 - w) / 2, 14, w, 100); x.fill();
-      x.strokeStyle = 'rgba(31,224,255,.8)'; x.lineWidth = 6; x.stroke();
-      x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      if ('direction' in x) x.direction = 'auto';
-      x.fillText(court, 256, 66, 464);
-    });
-    const s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: true, transparent: true }));
-    s.scale.set(.72, .18, 1); s.position.y = 1.86; s.renderOrder = 5; return s;
-  }
-  function arrivant(nom, depuis = [2.95, 2.3]) { // arrivée par la rue, à droite
-    const a = apparence(nom), p = creerPerso(a);
-    p.racine.scale.setScalar(a.taille); p.etiq = etiquette(nom); p.racine.add(p.etiq);
-    // compatibilité jeu.js v19 : une arrivée « par la gauche » devient arrivée par la droite
-    const dx = depuis[0] < -1.5 ? 2.75 : depuis[0];
-    p.racine.position.set(dx, 0, depuis[1]); p.racine.rotation.y = -2; scene.add(p.racine); acteurs.add(p);
-    return p;
-  }
-  function retirer(p) {
-    if (!acteurs.delete(p)) return;
-    scene.remove(p.racine); p.etiq.material.map.dispose(); p.etiq.material.dispose();
-  }
-  // tâche animée : f(progression 0..1, temps) pendant d secondes
-  const anime = (d, f) => new Promise(fin => taches.add({ t: 0, d: Number.isFinite(d) && d > 0 ? d : 0, f, fin }));
-  const attendre = d => anime(d, () => {});
-  const lisse = x => x * x * (3 - 2 * x);
-  const tourner = (o, angle, k) => { let d = angle - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * k; };
-  async function aller(p, x, z, vitesse = 1.6, pose = 'marche', face = null) {
-    // Coordonnées héritées de l'ancienne composition (jeu.js inchangé) :
-    // porte au centre -> porte centre-droit, sortie/danse à gauche -> à droite.
-    if (x <= -2.4) x = 3.05;
-    else if (x >= -.65 && x <= .1 && z <= -.5) x = PORTE_X + x * .4;
-    else if (pose === 'danse' && x < -.3 && z > 0) { const d = x < -.9 ? [1.02, .92] : [.42, .58]; x = d[0]; z = d[1]; if (face !== null) face = .45; }
-    const x0 = p.racine.position.x, z0 = p.racine.position.z, dist = Math.hypot(x - x0, z - z0);
-    const jeton = p.jeton = (p.jeton || 0) + 1;
-    if (dist > .04) {
-      p.cible = pose;
-      const cap = Math.atan2(x - x0, z - z0) + (pose === 'moonwalk' ? Math.PI : 0);
-      await anime(dist / vitesse, k => { if (p.jeton !== jeton) return; p.racine.position.x = x0 + (x - x0) * k; p.racine.position.z = z0 + (z - z0) * k; tourner(p.racine, cap, .2); });
-    }
-    if (p.jeton !== jeton) return;
-    p.cible = 'repos';
-    if (face !== null) await anime(.18, () => tourner(p.racine, face, .3));
-  }
-
-  const faceVideur = -.82, porteOuverte = { v: 0 }; // l'invité regarde Marco, à sa gauche
-  let secousse = 0, fete = 0;
+  /* ---------- État ---------- */
+  let generationScene = 0, fete = 0, secousse = 0, plan = 0, planVise = 0;
+  let zoomPref = true, cameraArmee = 0; // horodatage d'armement caméra verdict
+  let porteOuverte = { v: 0 }, porteAffichee = 0;
+  let bouton = null, boutonT = 0; // 'oui' | 'non' | 'preuve' : bouton guichet allumé
+  const acteurs = new Set(), taches = new Set(), particules = [], emojisVolants = [];
   const gestionDanse = creerGestionDanse();
+  const videur = { cible: 'crois', humeur: 'neutre', parle: 0, phase: 0, poseAffichee: 'neutre', fondu: 1, posePrecedente: 'neutre' };
+  let flash = null, marquage = null, benneEtat = null, disco = 0;
+
+  function anime(duree, f) {
+    return new Promise(fin => {
+      const tache = { t: 0, d: Math.max(.01, duree), f, fin };
+      taches.add(tache);
+    });
+  }
+  const attendre = d => anime(d, () => {});
+  function camera(vise) { if (zoomPref) planVise = vise; }
+
+  /* Coordonnées monde -> écran (avant transformation caméra globale). */
+  function proj(x, y, z) {
+    const echelle = H * borne(0.105 + z * 0.035, 0.055, 0.17);
+    return {
+      x: W * (0.475 - x * 0.105),
+      y: H * (0.745 + z * 0.045) - y * echelle,
+      echelle,
+    };
+  }
+
+  function arrivant(nom, depuis = [3.3, 0.1]) {
+    const p = {
+      nom: String(nom || 'spectateur'), cible: 'repos', humeur: 'neutre', phase: Math.random() * 6,
+      jeton: 0, app: apparence(nom), alpha: 1, rot: 0, saut: 0, sens: 1, pleure: false, ecrasement: 1, ressort: 0,
+      racine: { position: { x: depuis[0], y: 0, z: depuis[1] }, rotation: { y: 0, z: 0 }, scale: { setScalar(s) { p.echellePerso = s; } } },
+      echellePerso: 1,
+    };
+    acteurs.add(p); return p;
+  }
+  function retirer(p) { if (p) acteurs.delete(p); }
+  async function aller(p, x, z, vitesse = 1.6, pose = 'marche') {
+    if (!p) return;
+    const jeton = ++p.jeton, x0 = p.racine.position.x, z0 = p.racine.position.z;
+    const dist = Math.hypot(x - x0, z - z0);
+    p.sens = (x - x0) > 0 ? -1 : 1; // x monde croissant = vers la gauche écran
+    p.cible = pose;
+    await anime(Math.max(.15, dist / Math.max(.2, vitesse)), k => {
+      if (p.jeton !== jeton) return;
+      p.racine.position.x = x0 + (x - x0) * k;
+      p.racine.position.z = z0 + (z - z0) * k;
+      p.racine.position.y = Math.abs(Math.sin(k * Math.PI * Math.max(2, dist * 3))) * .05;
+    });
+    if (p.jeton === jeton) { p.racine.position.y = 0; if (p.cible === pose) p.cible = 'repos'; }
+  }
+
+  function pluie(n, x = .4, y = 2.8, z = 0) {
+    const couleurs = ['#ff2d95', '#ffd23f', '#25c9e8', '#3ddc84', '#ffffff', '#ff7043'];
+    const max = [340, 220, 130, 60][niveauDegrade];
+    for (let i = 0; i < n && particules.length < max; i++) {
+      particules.push({ x: x + rnd(-1.1, 1.1), y: y + rnd(0, .8), z, vx: rnd(-.25, .25), vy: rnd(-1.5, -.8),
+        rot: rnd(0, 6.28), vr: rnd(-6, 6), vie: rnd(1.6, 2.8), couleur: couleurs[i % couleurs.length], taille: rnd(.025, .05) });
+    }
+  }
+  function etoiles(n, x, y, z) {
+    const max = [340, 220, 130, 60][niveauDegrade];
+    for (let i = 0; i < n && particules.length < max; i++) {
+      const a = rnd(0, 6.28), v = rnd(.5, 1.6);
+      particules.push({ x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v + .6, rot: a, vr: rnd(-8, 8),
+        vie: rnd(.5, 1), couleur: ['#ffd23f', '#ffffff', '#ff8fc7'][i % 3], taille: .045, gravite: 2.2, etoile: true });
+    }
+  }
+  function envol(emoji, n, x, y, z, etale = .5, duree = 1.5, taille = .32) {
+    for (let i = 0; i < n; i++) emojisVolants.push({ emoji, x: x + rnd(-etale, etale), y, z, t: -i / n * .35, d: duree, taille, dx: rnd(-.3, .3) });
+  }
+  function reaction(emoji, d = 1.6) { emojisVolants.push({ emoji, x: -1.35, y: 2.7, z: 1.1, t: 0, d, taille: .5, dx: 0, fixe: true }); }
+  function feu(x, y) {
+    const couleurs = ['#ffd23f', '#ff2d95', '#25c9e8', '#ffffff'];
+    for (let i = 0; i < 42; i++) { const a = rnd(0, 6.28), v = rnd(.7, 2.2);
+      particules.push({ x, y, z: .6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: a, vr: 0, vie: rnd(.7, 1.3), couleur: couleurs[i % 4], taille: .03, gravite: 1.6 }); }
+    flash = { x, y, t: 0 };
+  }
+  function allumerBouton(genre) { bouton = genre; boutonT = 0; }
+
+  /* ---------- API jeu (identique v21, caméra/boutons en plus) ---------- */
   const api = {
     arrivant, retirer, aller, attendre, anime, pluie,
-    placer(p, i, vitesse) { const [x, z] = FILE[Math.min(i, FILE.length - 1)]; return aller(p, x, z, vitesse, 'marche', -.62); },
-    async presenter(p, vitesse = 1) { videur.cible = 'crois'; videur.humeur = 'neutre'; await aller(p, ...PLACE, 1.5 * vitesse, 'marche', faceVideur * .78); },
-    reflechir(p) { videur.cible = 'reflechit'; videur.humeur = 'doute'; if (p) p.cible = 'repos'; },
+    placer(p, i, vitesse) { const [x, z] = FILE[Math.min(i, FILE.length - 1)]; return aller(p, x, z, vitesse, 'marche'); },
+    async presenter(p, vitesse = 1) {
+      videur.cible = 'crois'; videur.humeur = 'neutre'; bouton = null;
+      if (vitesse <= 1.3) { cameraArmee = performance.now(); camera(.38); } // plan moyen : marche vers le guichet
+      await aller(p, ...PLACE, 1.5 * vitesse, 'marche');
+    },
+    reflechir(p) { videur.cible = 'reflechit'; videur.humeur = 'doute'; if (p) p.cible = 'repos'; if (performance.now() - cameraArmee < 25000) camera(.62); },
     parler(duree) { videur.parle = duree; },
     async accepter(p, style, vip) {
       const g = generationScene, perdu = () => g !== generationScene;
-      videur.cible = 'pouce'; videur.humeur = 'content'; p.humeur = 'content';
-      await attendre(.45); if (perdu()) return;
+      videur.cible = 'pouce'; videur.humeur = 'content'; allumerBouton('oui');
+      if (p) { p.humeur = 'content'; p.pleure = false; }
+      camera(.82); // zoom verdict tenu pendant l'entrée par la porte
+      await attendre(.45); if (perdu() || !p) return;
       videur.cible = 'ouvre'; porteOuverte.v = 1; pluie(vip ? 140 : 40, .55, 2.6, .2);
+      envol('✨', 6, .55, 1.9, .7, .6, 1.4, .3);
       const geste = ['danse', 'saut', 'danse', 'moonwalk'][style % 4];
-      if (geste !== 'moonwalk') { p.cible = geste; await anime(.9, () => tourner(p.racine, 0, .15)); if (perdu()) return; }
+      if (geste !== 'moonwalk') { p.cible = geste; await attendre(.9); if (perdu()) return; }
       await aller(p, .6, -.65, geste === 'moonwalk' ? 1 : 1.7, geste === 'moonwalk' ? 'moonwalk' : 'marche');
       if (perdu()) return;
+      p.alpha = .9; p.echellePerso = .68;
       await aller(p, PORTE_X, -2.35, 2, geste === 'moonwalk' ? 'moonwalk' : 'danse');
       if (perdu()) return;
       retirer(p); porteOuverte.v = 0; videur.cible = 'crois'; videur.humeur = 'neutre';
+      bouton = null; planVise = 0; // retour plan large
     },
     async refuser(p, style) {
       const g = generationScene, perdu = () => g !== generationScene;
-      videur.cible = 'stop'; videur.humeur = 'fache'; p.humeur = 'surpris'; secousse = .35;
-      await attendre(.5); if (perdu()) return;
-      videur.cible = 'doigt'; await attendre(.6); if (perdu()) return; videur.cible = 'stop';
+      videur.cible = 'stop'; videur.humeur = 'fache'; allumerBouton('non'); secousse = .35;
+      if (p) p.humeur = 'surpris';
+      camera(.82);
+      await attendre(.5); if (perdu() || !p) return;
       const x = p.racine.position.x, z = p.racine.position.z;
+      p.pleure = true; p.humeur = 'triste';
       switch (style % 4) {
-        case 0: // vol plané
-          p.humeur = 'surpris'; p.cible = 'panique'; secousse = .45; lueur2(x, 1.2, z + .2);
-          await anime(1.1, k => { p.racine.position.set(x + k * 3.4, Math.sin(k * Math.PI) * 1.9, z + k * 1.2); p.racine.rotation.z = -k * 9; }); if (perdu()) return;
-          break;
-        case 1: // trappe
-          videur.cible = 'rire'; videur.humeur = 'content'; trappe.position.set(x, .015, z); trappe.visible = true; p.cible = 'panique';
-          await attendre(.35);
-          await anime(.6, k => { p.racine.position.y = -k * k * 2.6; p.racine.scale.setScalar(Math.max(.05, 1 - k * .7)); });
-          trappe.visible = false; if (perdu()) return; break;
-        case 2: // demi-tour dépité
-          videur.cible = 'non'; p.humeur = 'triste'; p.cible = 'triste';
+        case 0: { // Éjection ressort spectaculaire : compression, arc, rotation, larmes
+          p.cible = 'panique'; secousse = .5; flash = { x, y: 1.2, t: 0 };
+          await anime(.38, k => { p.ecrasement = 1 - k * .32; p.ressort = k; });
+          if (perdu()) return;
+          etoiles(16, x, .5, z);
+          await anime(1.15, k => {
+            p.ressort = Math.max(0, 1 - k * 2.2); p.ecrasement = 1 + Math.sin(Math.min(1, k * 3) * Math.PI) * .18;
+            p.racine.position.x = x + k * 4.4; p.racine.position.y = Math.sin(k * Math.PI) * 2.1;
+            p.racine.position.z = z + k * 1.1; p.rot = -k * 10;
+          });
+          if (perdu()) return; break;
+        }
+        case 1: { // Ressort raté : rebonds pleurnichards puis chute
+          videur.cible = 'rire'; videur.humeur = 'content'; p.cible = 'panique';
+          await anime(.85, k => { p.racine.position.y = Math.abs(Math.sin(k * Math.PI * 2)) * .55 * (1 - k); p.ressort = Math.abs(Math.sin(k * Math.PI * 2)) * (1 - k); });
+          if (perdu()) return;
+          await anime(.6, k => { p.racine.position.y = -k * k * 2.6; p.echellePerso = Math.max(.05, 1 - k * .7); p.alpha = 1 - k; });
+          if (perdu()) return; break;
+        }
+        case 2: // Pleurs, tête basse, sortie à pied vers la gauche
+          videur.cible = 'non'; p.cible = 'triste';
           await attendre(1.1); if (perdu()) return; videur.cible = 'crois';
-          await aller(p, 3.05, z + 1.4, 1.2, 'marche'); break;
-        default: // supplie puis repart en courant
-          p.humeur = 'triste'; p.cible = 'supplie'; videur.cible = 'non';
-          await attendre(1.3); if (perdu()) return; videur.cible = 'facepalm';
-          await aller(p, 3.15, z + .4, 3.6, 'panique');
+          await aller(p, 4.6, z + 1.2, 1.25, 'marche'); break;
+        default: { // Supplie en pleurant, puis ressort moyen
+          p.cible = 'supplie'; videur.cible = 'non';
+          await attendre(1.25); if (perdu()) return;
+          await anime(.32, k => { p.ecrasement = 1 - k * .3; p.ressort = k; });
+          if (perdu()) return;
+          etoiles(12, x, .5, z);
+          await anime(1, k => {
+            p.ressort = Math.max(0, 1 - k * 2.2); p.ecrasement = 1;
+            p.racine.position.x = x + k * 4.1; p.racine.position.y = Math.sin(k * Math.PI) * 1.7;
+            p.racine.position.z = z + k * .9; p.rot = -k * 8;
+          });
+          if (perdu()) return;
+        }
       }
       retirer(p); videur.cible = 'crois'; videur.humeur = 'neutre';
+      bouton = null; planVise = 0;
     },
     async demanderPreuve(p) {
-      videur.cible = 'preuve'; videur.humeur = 'doute'; p.humeur = 'surpris';
+      videur.cible = 'preuve'; videur.humeur = 'doute'; allumerBouton('preuve');
+      if (p) p.humeur = 'surpris';
+      camera(.82);
       await attendre(1.6);
-      videur.cible = 'crois'; videur.humeur = 'neutre'; // pas de pose résiduelle
+      videur.cible = 'crois'; videur.humeur = 'neutre'; bouton = null; planVise = 0;
     },
-    emote(pose, humeur, d) { const g = generationScene; videur.cible = pose; videur.humeur = humeur; return attendre(d).then(() => { if (g === generationScene && videur.cible === pose) { videur.cible = 'crois'; videur.humeur = 'neutre'; } }); },
+    emote(pose, humeur, d) { const g = generationScene; videur.cible = pose; videur.humeur = humeur;
+      return attendre(d).then(() => { if (g === generationScene && videur.cible === pose) { videur.cible = 'crois'; videur.humeur = 'neutre'; } }); },
     feteGenerale(d = 5) { fete = d; },
-    // Marco danse avec les invités donnés, en rythme, puis tout le monde
-    // retrouve sa pose. Notes et confettis légers, sans bloquer la file.
     danserAvec(persos = [], duree = 5) {
       const n = gestionDanse.lancer([videur, ...(persos || [])], duree);
-      if (n) { envol('🎶', 7, .1, 2.1, .7, 1.2); pluie(24, .2, 3.1, .5); }
+      if (n) { envol('🎶', 7, -.2, 2.1, .7, 1.2); pluie(24, .2, 3.1, .5); }
       return n;
     },
     get fps() { return fps; }, get ratio() { return ratio; }, get contextePerdu() { return contextePerdu; }, videur,
     portes(ouvert) { porteOuverte.v = ouvert ? 1 : 0; },
-    infos: () => ({ appels: rendu.info.render.calls, triangles: rendu.info.render.triangles, degrade: niveauDegrade }),
+    infos: () => ({ appels: 16 + acteurs.size * 10 + particules.length, triangles: 0, degrade: niveauDegrade }),
   };
-  const trappe = mesh(new T.CircleGeometry(.45, 24), uni(0x000000), 0, .015, 0, scene); trappe.rotation.x = -Math.PI / 2; trappe.visible = false;
-  const flash = lueur(0xffffff, 1.6, 1.6, 0, 0, 0, scene, 0);
-  function lueur2(x, y, z) { flash.position.set(x, y, z); flash.material.opacity = 1; }
 
-  /* ---------- Émojis volants, accessoires, gags ---------- */
-  const emojis = {};
-  const textureEmoji = e => emojis[e] ||= toile(128, 128, x => { x.font = '96px system-ui, "Noto Color Emoji", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(e, 64, 70); });
-  function emoji(e, x, y, z, taille = .4) {
-    const s = new T.Sprite(new T.SpriteMaterial({ map: textureEmoji(e), transparent: true, depthTest: false }));
-    s.scale.set(taille, taille, 1); s.position.set(x, y, z); s.renderOrder = 8; scene.add(s); return s;
-  }
-  const jeter = s => { scene.remove(s); s.material.dispose(); };
-  function envol(e, n, x, y, z, etale = .5, duree = 1.5, taille = .32) {
-    for (let i = 0; i < n; i++) {
-      const s = emoji(e, x, y, z, taille), dx = rnd(-etale, etale), dy = rnd(.4, 1.3), retard = i / n * .35;
-      anime(duree, k => { const q = Math.max(0, (k - retard) / (1 - retard)); s.visible = q > 0; s.position.set(x + dx * q, y + dy * q, z); s.material.opacity = Math.min(1, (1 - q) * 3); }).then(() => jeter(s));
-    }
-  }
-  function reaction(e, d = 1.6) {
-    const s = emoji(e, -.02, 2.62, 1.15, .1);
-    anime(d, k => { const t2 = k * d; s.scale.setScalar(Math.min(1, t2 * 5) * (.55 + Math.sin(t2 * 12) * .03)); s.material.opacity = Math.min(1, (1 - k) * 6); }).then(() => jeter(s));
-  }
-  function animal(genre) {
-    const g = new T.Group(), poney = genre === 'poney', m = mat(poney ? 0xff8fc7 : 0xb98050), f = mat(poney ? 0x8a4bff : 0x5a3820);
-    mesh(capsule(.17, .32), m, 0, .42, 0, g).rotation.x = Math.PI / 2;
-    mesh(boule(.17), m, 0, .66, .34, g); mesh(boite(.13, .1, .16), m, 0, .62, .5, g); mesh(boule(.04, 8), M.noir, 0, .65, .59, g);
-    for (const c of [-1, 1]) { mesh(boule(.028, 8), M.noir, c * .075, .71, .48, g); mesh(G.oreille ||= new T.ConeGeometry(.055, .16, 6), f, c * .11, .83, .32, g); for (const z of [-.2, .2]) mesh(cyl(.045, .04, .3, 8), m, c * .11, .15, z, g); }
-    mesh(capsule(.035, .18), f, 0, .6, -.36, g).rotation.x = -.8;
-    if (poney) { mesh(boite(.06, .28, .1), f, 0, .72, .21, g); mesh(G.corne ||= new T.ConeGeometry(.035, .2, 8), mat(0xffd23f), 0, .9, .38, g); g.scale.setScalar(1.15); }
-    scene.add(g); return g;
-  }
-  function tenue(p, genre) {
-    if (genre === 'pantalon') {
-      const peau = p.tete.children[0].material;
-      for (const j of [p.jg, p.jd]) { j.h.children[0].material = peau; j.g.children[0].material = peau; }
-      p.bassin.children[0].material = mat(0xff4d7d);
-      for (const x of [-.1, .1]) mesh(boule(.022, 6), M.blanc, x, 0, .12, p.bassin);
-    } else if (genre === 'pyjama') {
-      const bleu = mat(0x8fc3ff), clair = mat(0xffffff);
-      for (const j of [p.jg, p.jd]) { j.h.children[0].material = bleu; j.g.children[0].material = bleu; }
-      p.bassin.children[0].material = bleu; p.torse.children[0].material = bleu;
-      const bonnet = mesh(G.bonnet ||= new T.ConeGeometry(.2, .36, 10), bleu, .03, .46, -.02, p.tete); bonnet.rotation.z = -.35; mesh(boule(.055, 8), clair, .1, .63, -.02, p.tete);
-    }
-  }
-  // Scène jouée par Marco (et le visiteur) avant le verdict
   async function gag(p, nom) {
     const g = generationScene, perdu = () => g !== generationScene;
-    const v = p.racine.position, x = v.x, z = v.z;
-    switch (nom) {
-      case 'chante': videur.cible = 'micro'; p.cible = 'micro'; videur.humeur = 'content'; envol('🎵', 6, -.45, 2.5, 1.25); envol('🎶', 5, x, 1.8, z + .2); await attendre(1.7); if (perdu()) return; videur.cible = 'yeux'; videur.humeur = 'fache'; reaction('🙉'); await attendre(.7); if (perdu()) return; break;
-      case 'danse': videur.cible = 'danse'; p.cible = 'danse'; videur.humeur = 'content'; envol('🎶', 7, .05, 2.0, .7, 1.2); await attendre(1.7); if (perdu()) return; break;
-      case 'pantalon': tenue(p, 'pantalon'); videur.cible = 'yeux'; videur.humeur = 'surpris'; p.cible = 'supplie'; reaction('🙈'); await attendre(1.5); if (perdu()) return; break;
-      case 'pyjama': tenue(p, 'pyjama'); videur.cible = 'baille'; videur.humeur = 'doute'; envol('💤', 5, x, 1.9, z + .2); reaction('🥱'); await attendre(1.6); if (perdu()) return; break;
-      case 'bagarre': videur.cible = 'muscles'; videur.humeur = 'fache'; secousse = .5; reaction('💪'); p.humeur = 'surpris'; await attendre(.7); if (perdu()) return; p.cible = 'panique'; envol('💥', 4, .05, 1.9, .7); await attendre(.9); if (perdu()) return; break;
-      case 'arme': videur.cible = 'talkie'; videur.humeur = 'surpris'; reaction('🚨'); envol('🚨', 4, .1, 2.8, .5, 1.4); secousse = .5; p.cible = 'panique'; await attendre(1.6); if (perdu()) return; break;
-      case 'insulte': videur.cible = 'muscles'; videur.humeur = 'fache'; reaction('🤬'); secousse = .45; await attendre(1.4); if (perdu()) return; break;
-      case 'ivre': p.cible = 'ivre'; videur.cible = 'reflechit'; videur.humeur = 'doute'; envol('💫', 6, x, 1.8, z + .2, .4, 1.8); envol('🫧', 4, x + .2, 1.5, z + .2); reaction('🥴'); await attendre(1.8); if (perdu()) return; break;
-      case 'argent': p.cible = 'donne'; envol('💸', 10, x - .1, 1.5, z + .3, 1, 1.7); videur.cible = 'reflechit'; videur.humeur = 'surpris'; reaction('🤑'); await attendre(1.1); if (perdu()) return; videur.cible = 'non'; videur.humeur = 'neutre'; await attendre(.8); if (perdu()) return; break;
-      case 'animal': {
-        const bete = animal(Math.random() < .35 ? 'poney' : 'chien'); bete.position.set(2.8, 0, z + .5); bete.rotation.y = -Math.PI / 2;
-        await anime(.7, k => { bete.position.x = 2.8 - k * (2.8 - x - .55); if (perdu()) return; bete.position.y = Math.abs(Math.sin(k * 16)) * .14; });
-        bete.rotation.y = -.3; videur.cible = 'calin'; videur.humeur = 'content'; reaction('🥰'); envol('❤️', 6, x + .55, 1.1, z + .6); await anime(1.1, k => bete.position.y = Math.abs(Math.sin(k * 12)) * .1); if (perdu()) return;
-        anime(1, k => { bete.position.x = x + .55 + k * 3.4; bete.rotation.y = Math.PI / 2; }).then(() => scene.remove(bete)); break; }
-      case 'dj': videur.cible = 'talkie'; videur.humeur = 'doute'; envol('📻', 2, -.35, 2.55, 1.2, .2); await attendre(.9); if (perdu()) return; envol('🎧', 4, PORTE_X, 2.3, -.6); reaction('🤔'); await attendre(.9); if (perdu()) return; break;
-      case 'titre': videur.cible = 'ouvre'; videur.humeur = 'content'; reaction('🤩'); await attendre(.8); if (perdu()) return; videur.cible = 'rire'; reaction('😂'); envol('👑', 3, x, 1.9, z + .2); await attendre(1.1); if (perdu()) return; break;
-      case 'compliment': videur.cible = 'muscles'; videur.humeur = 'content'; reaction('😊'); envol('✨', 8, -.45, 2.45, 1.25); joues.forEach(j => j.visible = true); await attendre(1.6); if (perdu()) return; joues.forEach(j => j.visible = false); break;
-      case 'mineur': videur.cible = 'donne'; videur.humeur = 'content'; { const s = emoji('🍭', -.05, 1.95, 1.3, .45); await attendre(1.2); if (perdu()) return; await anime(.4, k => s.position.set(-.05 + (x + .05) * k, 1.95 - .5 * k, 1.3 + (z + .25 - 1.3) * k)); if (perdu()) return; jeter(s); } p.humeur = 'triste'; p.cible = 'triste'; await attendre(.5); if (perdu()) return; break;
-      case 'triste': videur.cible = 'calin'; videur.humeur = 'triste'; p.humeur = 'triste'; p.cible = 'triste'; reaction('🥹'); envol('💧', 6, x, 1.7, z + .2, .3); await attendre(.8); if (perdu()) return; envol('❤️', 6, .05, 1.8, .7); await attendre(.9); if (perdu()) return; break;
-      case 'anniv': videur.cible = 'danse'; videur.humeur = 'content'; p.cible = 'saut'; { const s = emoji('🎂', .35, 1.35, .95, .6); envol('🎈', 8, .3, 1.3, .7, 1.3, 2); pluie(90, .3, 3.1, .5); await attendre(1.8); if (perdu()) return; jeter(s); } break;
-      case 'mystere': videur.cible = 'reflechit'; videur.humeur = 'doute'; envol('❓', 6, -.35, 2.65, 1.2); reaction('🤨'); await attendre(1.4); if (perdu()) return; break;
-      default: return;
-    }
-    videur.cible = 'crois'; videur.humeur = 'neutre'; p.cible = 'repos'; // reset après gag (E16)
+    if (!p) return;
+    const reactions = { chante: '🙉', danse: '🎶', pantalon: '🙈', pyjama: '🥱', bagarre: '💪', arme: '🚨',
+      insulte: '🤬', ivre: '🥴', argent: '🤑', animal: '🥰', dj: '🤔', titre: '🤩', compliment: '😊',
+      mineur: '🍭', triste: '🥹', anniv: '🎂', mystere: '🤨' };
+    if (!(nom in reactions)) return;
+    if (nom === 'danse' || nom === 'anniv') { videur.cible = 'danse'; p.cible = 'danse'; videur.humeur = 'content'; envol('🎶', 7, -.2, 2.0, .7, 1.2); if (nom === 'anniv') pluie(90, .3, 3.1, .5); }
+    else if (nom === 'bagarre' || nom === 'insulte') { videur.cible = 'stop'; videur.humeur = 'fache'; secousse = .5; p.humeur = 'surpris'; allumerBouton('non'); }
+    else if (nom === 'compliment' || nom === 'titre' || nom === 'animal' || nom === 'mineur') { videur.cible = 'pouce'; videur.humeur = 'content'; envol('✨', 8, -1.1, 2.45, 1.1); }
+    else if (nom === 'triste') { videur.cible = 'crois'; videur.humeur = 'triste'; p.humeur = 'triste'; p.pleure = true; envol('❤️', 6, .2, 1.8, .7); }
+    else { videur.cible = 'reflechit'; videur.humeur = 'doute'; }
+    reaction(reactions[nom]);
+    await attendre(1.6); if (perdu()) return;
+    videur.cible = 'crois'; videur.humeur = 'neutre'; p.cible = 'repos'; bouton = null;
   }
-  // Petits tics quand personne n'attend
   function tic(genre) {
-    const d = { montre: ['montre', 'doute', '⌚'], muscles: ['muscles', 'content', '💪'], baille: ['baille', 'neutre', '🥱'], danse: ['danse', 'content', '🕺'], lunettes: ['salut', 'surpris', '😎'] }[genre];
+    const d = { montre: ['reflechit', 'doute', '⌚'], muscles: ['pouce', 'content', '💪'], baille: ['crois', 'neutre', '🥱'], danse: ['danse', 'content', '🕺'], lunettes: ['pouce', 'surpris', '😎'] }[genre];
+    if (!d) return attendre(.1);
     videur.cible = d[0]; videur.humeur = d[1]; reaction(d[2], 1.8);
     const g = generationScene;
     return attendre(1.9).then(() => { if (g === generationScene && videur.cible === d[0]) { videur.cible = 'crois'; videur.humeur = 'neutre'; } });
   }
   async function benne(p) {
     const gen = generationScene, perdu = () => gen !== generationScene;
-    videur.cible = 'stop'; videur.humeur = 'fache'; p.humeur = 'surpris'; secousse = .4;
-    const g = groupe(1.02, -1.4, 1.42, scene), vert = mat(0x2f8f5b), fonce = mat(0x1d5c3a);
-    mesh(boite(.85, .65, .6), vert, 0, .33, 0, g); mesh(boite(.92, .07, .66), fonce, 0, .67, 0, g);
-    const couv = groupe(0, .72, -.33, g); mesh(boite(.9, .05, .66), fonce, 0, 0, .33, couv); couv.rotation.x = -1.9;
-    const eti = emoji('🗑️', 1.02, .45, 1.78, .35);
-    await anime(.4, k => g.position.y = -1.4 + 1.4 * k); if (perdu()) return;
-    videur.cible = 'donne'; p.cible = 'panique';
+    videur.cible = 'stop'; videur.humeur = 'fache'; allumerBouton('non'); secousse = .4;
+    if (p) { p.humeur = 'surpris'; p.pleure = true; }
+    camera(.82);
+    benneEtat = { k: 0, couvercle: 1 };
+    await anime(.4, k => benneEtat.k = k); if (perdu() || !p) return;
+    videur.cible = 'pouce'; p.cible = 'panique';
     const x = p.racine.position.x, z = p.racine.position.z;
-    await anime(.9, k => { p.racine.position.set(x + (1.02 - x) * k, Math.sin(k * Math.PI) * 1.8 + k * .25, z + (1.42 - z) * k); if (perdu()) return; p.racine.rotation.z = -k * Math.PI * 2; });
-    await anime(.3, k => { p.racine.position.y = .25 - k * .5; p.racine.scale.setScalar(Math.max(.05, 1 - k)); });
-    await anime(.18, k => couv.rotation.x = -1.9 * (1 - k)); if (perdu()) return; secousse = .45; envol('🍌', 3, 1.02, .85, 1.65); envol('💨', 3, 1.02, .75, 1.65);
-    videur.cible = 'rire'; videur.humeur = 'content'; reaction('😂');
-    await attendre(.9); if (perdu()) return; await anime(.35, k => g.position.y = -1.6 * k); if (perdu()) return; scene.remove(g); jeter(eti);
+    await anime(.9, k => { p.racine.position.x = x + (1.35 - x) * k; p.racine.position.y = Math.sin(k * Math.PI) * 1.8 + k * .25; p.racine.position.z = z + (1.5 - z) * k; p.rot = -k * Math.PI * 2; });
+    if (perdu()) return;
+    await anime(.3, k => { p.racine.position.y = .25 - k * .5; p.echellePerso = Math.max(.05, 1 - k); p.alpha = 1 - k; });
+    benneEtat.couvercle = 0; secousse = .45; envol('🍌', 3, 1.35, .85, 1.65); envol('💨', 3, 1.35, .75, 1.65);
+    videur.cible = 'pouce'; videur.humeur = 'content'; reaction('😂');
+    await attendre(.9); if (perdu()) return;
+    await anime(.35, k => benneEtat.k = 1 - k); benneEtat = null; bouton = null; planVise = 0;
   }
-  let plan = 0, planVise = 0;
   Object.assign(api, {
     gag, tic,
-    zoom(on) { planVise = on ? 1 : 0; },
+    /* zoom(on, pref) : on = gros plan immédiat (réplique du verdict),
+       pref = réglage « Gros plans » de Mehdi, respecté par toute la caméra. */
+    zoom(on, pref) {
+      if (pref !== undefined) zoomPref = !!pref;
+      if (on) { cameraArmee = performance.now(); camera(1); }
+      else planVise = 0;
+    },
     async jeter(p) { await benne(p); retirer(p); videur.cible = 'crois'; videur.humeur = 'neutre'; },
-  });
-
-  const descente = .055; // cadrage remonté : tête/buste de Marco au-dessus du HUD bas (cadeaux + compteurs + boutons)
-  /* ---------- Effets : marquage du visiteur, cadeaux ---------- */
-  const projecteur = (() => {
-    const g = new T.ConeGeometry(.55, 3.4, 18, 1, true); g.translate(0, -1.7, 0);
-    const m = new T.Mesh(g, uni(0xffffff, { transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
-    m.position.y = 3.4; m.visible = false; scene.add(m); return m;
-  })();
-  const anneaux = [0, 1].map(() => { const a = new T.Mesh(new T.RingGeometry(.36, .46, 32), uni(0xffffff, { transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide })); a.rotation.x = -Math.PI / 2; a.visible = false; scene.add(a); return a; });
-  let jetonMarquage = 0, jetonDisco = 0;
-  function marquer(p, genre) {
-    if (!p) return;
-    const jeton = ++jetonMarquage;
-    const c = { oui: 0x3ddc84, non: 0xff3355, preuve: 0xffd23f }[genre], x = p.racine.position.x, z = p.racine.position.z;
-    projecteur.visible = true; projecteur.position.x = x; projecteur.position.z = z; projecteur.material.color.set(c);
-    anime(genre === 'preuve' ? 2 : 1.2, k => { if (jeton === jetonMarquage) projecteur.material.opacity = .3 * Math.min(1, k * 8, (1 - k) * 4); })
-      .then(() => { if (jeton === jetonMarquage) projecteur.visible = false; });
-    anneaux.forEach((a, i) => { a.visible = true; a.material.color.set(c); a.position.set(x, .03 + i * .003, z);
-      anime(.9 + i * .35, k => { if (jeton !== jetonMarquage) return; const q = Math.max(0, k * 1.3 - i * .3); a.scale.setScalar(1 + q * 2.2); a.material.opacity = Math.max(0, .9 - q); })
-        .then(() => { if (jeton === jetonMarquage) a.visible = false; }); });
-    envol({ oui: '✨', non: '❌', preuve: '❓' }[genre], genre === 'preuve' ? 6 : 4, x, 1.75, z + .25, .45, genre === 'preuve' ? 1.8 : 1.1, .3);
-  }
-  const bouleDisco = new T.Mesh(new T.IcosahedronGeometry(.34, 1), new T.MeshPhongMaterial({ color: 0xdfe6ff, emissive: 0x39406a, shininess: 120, flatShading: true }));
-  bouleDisco.visible = false; scene.add(bouleDisco);
-  const feu = (x, y) => { lueur2(x, y, .55); for (let i = 0; i < 46; i++) { const c = vit[suivant = (suivant + 1) % NC]; const a = rnd(0, 6.28), f = rnd(.8, 2.6); c.p.set(x, y, .55); c.v.set(Math.cos(a) * f, Math.sin(a) * f + 1, rnd(-.5, .5)); c.vie = rnd(.9, 1.7); } };
-  function effetCadeau(niveau) {
-    if (niveau === 1) { envol('🌹', 5, .45, 1.1, .8, 1, 1.6, .34); envol('💖', 6, -.4, 2.0, 1.25, .8, 1.6, .28); return; }
-    if (niveau === 2) { const g = generationScene; envol('🪙', 14, .4, 1, .9, 1.5, 2, .28); [[-.7, 2.9], [1.25, 2.5], [.35, 3.2]].forEach(([x, y], i) => attendre(i * .35).then(() => { if (g === generationScene) feu(x, y); })); return; }
-    { const g = generationScene; [0, 1, 2, 3, 4, 5, 6, 7].forEach(i => attendre(i * .5).then(() => { if (g === generationScene) feu(rnd(-.9, 1.5), rnd(1.9, 3.3)); })); }
-    envol('👑', 6, .4, 1.3, 1.0, 1.5, 2.2, .4); secousse = .6;
-    bouleDisco.visible = true;
-    const jeton = ++jetonDisco;
-    anime(5.5, (k, t2) => { if (jeton !== jetonDisco) return; bouleDisco.position.set(PORTE_X, 2.75 + Math.max(0, 1 - k * 7) * 1.7 + Math.max(0, k * 7 - 6) * 1.7, -.55); bouleDisco.rotation.y = t2 * 3; })
-      .then(() => { if (jeton === jetonDisco) bouleDisco.visible = false; });
-  }
-  Object.assign(api, { marquer, effetCadeau,
-    // Passer/Vider : toutes les animations en cours sont résolues et
-    // Marco/portes/effets reviennent au repos, sans pirater la suite.
+    marquer(p, genre) {
+      if (!p) return;
+      allumerBouton(genre);
+      if (performance.now() - cameraArmee < 25000) camera(.82); // punch caméra au tampon
+      marquage = { p, couleur: { oui: '#3ddc84', non: '#ff3355', preuve: '#ffd23f' }[genre] || '#fff', t: 0, d: genre === 'preuve' ? 2 : 1.2 };
+      envol({ oui: '✨', non: '💢', preuve: '❓' }[genre] || '✨', 5, p.racine.position.x, 2.15, p.racine.position.z + .25, .45, 1.2, .3);
+    },
+    effetCadeau(niveau) {
+      if (niveau === 1) { envol('🌹', 5, -.6, 1.1, .8, 1, 1.6, .34); envol('💖', 6, -1.2, 2.0, 1.1, .8, 1.6, .28); return; }
+      if (niveau === 2) { envol('🪙', 14, -.2, 1, .9, 1.5, 2, .28); [-1.4, .9, .1].forEach((x, i) => attendre(i * .35).then(() => feu(x, 2.7))); return; }
+      for (let i = 0; i < 8; i++) attendre(i * .5).then(() => feu(rnd(-1.6, 1.4), rnd(1.9, 3.3)));
+      envol('👑', 6, -.2, 1.3, 1.0, 1.5, 2.2, .27); secousse = .6; disco = 5.5;
+    },
     annuler() {
       generationScene++;
       gestionDanse.arreter();
       for (const x of [...taches]) { taches.delete(x); x.fin(); }
       for (const p of acteurs) p.jeton = (p.jeton || 0) + 1;
       videur.cible = 'crois'; videur.humeur = 'neutre'; videur.parle = 0;
-      porteOuverte.v = 0; fete = 0; secousse = 0; planVise = 0;
-      trappe.visible = false; bouleDisco.visible = false; jetonMarquage++; jetonDisco++;
-      projecteur.visible = false; anneaux.forEach(a => a.visible = false);
-    } });
+      porteOuverte.v = 0; fete = 0; secousse = 0; planVise = 0; benneEtat = null; marquage = null; disco = 0; bouton = null;
+    },
+  });
 
+  /* ---------- Dessin ---------- */
+  function arrondi(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function ellipse(x, y, rx, ry, couleur, alpha = 1) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = couleur;
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 6.283); ctx.fill(); ctx.restore();
+  }
+  function trait(x1, y1, x2, y2, couleur, epaisseur) {
+    ctx.save(); ctx.strokeStyle = couleur; ctx.lineWidth = epaisseur; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.restore();
+  }
+
+  function dessinerFondStatique() {
+    ctx.fillStyle = '#170a30'; ctx.fillRect(-W * .2, -H * .2, W * 1.4, H * 1.4);
+    const im = images['fond-club'];
+    if (prete(im)) {
+      const zoomF = 1.02, w = W * zoomF, h = H * zoomF;
+      ctx.drawImage(im, (W - w) / 2, H * .028, w, h);
+    } else {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#24103f'); g.addColorStop(.6, '#170a30'); g.addColorStop(1, '#12072a');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+  }
+  function dessinerFondDynamique(t) {
+    // Halo de la porte ouverte + rai de lumière sur le tapis.
+    porteAffichee += (porteOuverte.v - porteAffichee) * .09;
+    if (porteAffichee > .02) {
+      const g = ctx.createRadialGradient(W * .517, H * .5, 0, W * .517, H * .5, W * .36);
+      g.addColorStop(0, `rgba(255,190,80,${.5 * porteAffichee})`);
+      g.addColorStop(.5, `rgba(255,45,149,${.24 * porteAffichee})`);
+      g.addColorStop(1, 'rgba(255,45,149,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.globalAlpha = .35 * porteAffichee; ctx.fillStyle = '#ffbe50';
+      ctx.beginPath(); ctx.moveTo(W * .46, H * .632); ctx.lineTo(W * .575, H * .632);
+      ctx.lineTo(W * .70, H * .86); ctx.lineTo(W * .30, H * .86); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+    // Faisceaux néon.
+    if (niveauDegrade < 2) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 2; i++) {
+        const x0 = W * (i ? .94 : .06), ang = (i ? -1 : 1) * (.32 + Math.sin(t * (fete > 0 ? 3.5 : .7) + i) * .16);
+        ctx.save(); ctx.translate(x0, H * .05); ctx.rotate(ang);
+        const g = ctx.createLinearGradient(0, 0, 0, H * .7);
+        g.addColorStop(0, i ? 'rgba(255,45,149,.18)' : 'rgba(255,190,60,.16)'); g.addColorStop(1, 'rgba(255,45,149,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-W * .06, H * .7); ctx.lineTo(W * .06, H * .7); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    if (disco > 0) {
+      const x = W * .40, y = H * .30 + Math.sin(t * 2) * H * .008, r = W * .04;
+      const g = ctx.createRadialGradient(x - r * .3, y - r * .3, r * .1, x, y, r);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(.5, '#b9c6ff'); g.addColorStop(1, '#39406a');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.moveTo(x, H * .2); ctx.lineTo(x, y - r); ctx.stroke();
+    }
+  }
+
+  /* Porte du club : la vraie porte vitrée du décor illustré, sublimée par
+     une surcouche — cadre doré lumineux, reflets, et ouverture réelle à
+     l'acceptation (intérieur éclatant + vantaux qui coulissent). */
+  function dessinerPorte(t) {
+    const x0 = W * .287, x1 = W * .713, y0 = H * .363, y1 = H * .743;
+    const ouv = lisse(borne(porteAffichee, 0, 1));
+    if (ouv > .01) {
+      // Intérieur du club révélé : lumière dorée/magenta, lustres, silhouettes.
+      const gi = ctx.createLinearGradient(0, y0, 0, y1);
+      gi.addColorStop(0, '#f7c873'); gi.addColorStop(.35, '#e07b39');
+      gi.addColorStop(.68, '#ff5fa8'); gi.addColorStop(1, '#7c1d9e');
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
+      ctx.globalAlpha = ouv; ctx.fillStyle = gi; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      // Faisceaux et boules de fête à l'intérieur.
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) {
+        const bx = x0 + (x1 - x0) * (.25 + i * .25), ang = Math.sin(t * 2.4 + i * 2.1) * .5;
+        ctx.save(); ctx.translate(bx, y0); ctx.rotate(ang);
+        const gb = ctx.createLinearGradient(0, 0, 0, y1 - y0);
+        gb.addColorStop(0, 'rgba(255,255,255,.55)'); gb.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = gb; ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.lineTo(-(x1 - x0) * .16, y1 - y0); ctx.lineTo((x1 - x0) * .16, y1 - y0);
+        ctx.closePath(); ctx.fill(); ctx.restore();
+      }
+      ctx.fillStyle = '#fff6d8';
+      for (let i = 0; i < 22; i++) {
+        const x = x0 + ((i * 53.7) % 100) / 100 * (x1 - x0);
+        const y = y0 + ((i * 37.3) % 70) / 100 * (y1 - y0);
+        ctx.globalAlpha = ouv * (.35 + .6 * Math.abs(Math.sin(t * 2.6 + i * 1.9)));
+        ctx.beginPath(); ctx.arc(x, y, W * .0042, 0, 6.283); ctx.fill();
+      }
+      ctx.restore();
+      // Vantaux vitrés coulissants (verre teinté + cadre doré + poignées).
+      const demi = (x1 - x0) / 2, glisse = ouv * demi * .94;
+      for (const c of [-1, 1]) {
+        const vx = c < 0 ? x0 - glisse : x0 + demi + glisse;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(x0 - demi, y0, (x1 - x0) + demi * 2, y1 - y0); ctx.clip();
+        const gv = ctx.createLinearGradient(vx, y0, vx + demi, y1);
+        gv.addColorStop(0, 'rgba(255,190,90,.20)'); gv.addColorStop(.5, 'rgba(255,95,168,.14)');
+        gv.addColorStop(1, 'rgba(40,10,70,.30)');
+        ctx.fillStyle = gv; ctx.fillRect(vx, y0, demi, y1 - y0);
+        ctx.strokeStyle = 'rgba(255,210,63,.95)'; ctx.lineWidth = Math.max(2, W * .004);
+        ctx.strokeRect(vx + 2, y0 + 2, demi - 4, y1 - y0 - 4);
+        ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = Math.max(1.5, W * .003);
+        ctx.beginPath(); ctx.moveTo(vx + demi * .25, y1); ctx.lineTo(vx + demi * .6, y0); ctx.stroke();
+        const px = c < 0 ? vx + demi - W * .014 : vx + W * .014;
+        trait(px, H * .53, px, H * .62, '#ffd23f', Math.max(3, W * .006));
+        ctx.restore();
+      }
+      // Rai de lumière au sol devant la porte ouverte.
+      ctx.save(); ctx.globalAlpha = .38 * ouv; ctx.fillStyle = '#ffbe50';
+      ctx.beginPath(); ctx.moveTo(x0 + W * .02, y1); ctx.lineTo(x1 - W * .02, y1);
+      ctx.lineTo(W * .78, H * .90); ctx.lineTo(W * .22, H * .90); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    // Cadre néon doré autour de la porte, toujours présent, pulsation douce.
+    ctx.save();
+    ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = Math.max(2.5, W * .005);
+    ctx.shadowColor = 'rgba(255,180,0,.95)'; ctx.shadowBlur = W * (.010 + .006 * Math.sin(t * 2));
+    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.shadowBlur = 0;
+    // Seuil lumineux au pied de la porte.
+    const gs = ctx.createLinearGradient(x0, 0, x1, 0);
+    gs.addColorStop(0, 'rgba(255,45,149,0)'); gs.addColorStop(.5, 'rgba(255,210,63,.95)');
+    gs.addColorStop(1, 'rgba(255,45,149,0)');
+    ctx.fillStyle = gs; ctx.fillRect(x0 - W * .01, y1 - 2, (x1 - x0) + W * .02, Math.max(3, H * .004));
+    ctx.restore();
+  }
+
+  /* Cordons : déjà présents dans le décor illustré, rien à dessiner. */
+  function dessinerCordons() {}
+
+  function poseMarco() {
+    const c = videur.cible;
+    if (['pouce', 'ouvre', 'salut', 'rire', 'calin', 'danse', 'muscles', 'micro'].includes(c)) return 'oui';
+    if (['stop', 'non', 'doigt', 'facepalm', 'yeux', 'talkie'].includes(c)) return 'non';
+    return 'neutre';
+  }
+
+  /* Guichet de Marco à droite : fond de cabine + enseigne, Marco illustré
+     dedans (buste), comptoir devant avec boutons rouge/ambre/vert. */
+  const GUICHET = { x0: .60, x1: .99, haut: .34, comptoir: .74, bas: .828, centre: .72 };
+  function dessinerGuichetFond(t) {
+    // Aucune cabine, aucun contour : juste un halo néon discret derrière
+    // Marco et son ombre au sol, il est debout devant la porte.
+    ctx.save();
+    const halo = ctx.createRadialGradient(W * .72, H * .58, 0, W * .72, H * .58, W * .30);
+    halo.addColorStop(0, 'rgba(255,45,149,.20)'); halo.addColorStop(1, 'rgba(255,45,149,0)');
+    ctx.fillStyle = halo; ctx.fillRect(W * .42, H * .26, W * .58, H * .60);
+    ellipse(W * .72, H * .828, W * .115, H * .013, '#000000', .5);
+    ellipse(W * .72, H * .826, W * .075, H * .008, '#000000', .45);
+    ctx.restore();
+  }
+  function dessinerAmpoules(t) {}
+  function dessinerMarco(t) {
+    const pose = poseMarco();
+    if (pose !== videur.poseAffichee) { videur.posePrecedente = videur.poseAffichee; videur.poseAffichee = pose; videur.fondu = 0; }
+    videur.fondu = Math.min(1, videur.fondu + .16);
+    const danse = videur.cible === 'danse';
+    const respiration = Math.sin(t * 1.7) * H * .0022;
+    const rebond = danse ? Math.abs(Math.sin((t + videur.phase) * 7.4)) * H * .030 : 0;
+    const parle = videur.parle > 0 ? Math.abs(Math.sin(t * 15)) * H * .0035 : 0;
+    const hauteur = H * .50;
+    const bas = H * .828 - rebond;
+    const centreX = W * GUICHET.centre + (danse ? Math.sin((t + videur.phase) * 7.4) * W * .014 : Math.sin(t * .5) * W * .003);
+    const inclinaison = danse ? Math.sin((t + videur.phase) * 7.4) * .06 : Math.sin(t * .43) * .009;
+    const dessiner = (nom, alpha) => {
+      const im = images['marco-' + nom];
+      if (!prete(im) || alpha <= 0) return;
+      const w = hauteur * im.naturalWidth / im.naturalHeight;
+      ctx.save(); ctx.globalAlpha = alpha;
+      ctx.translate(centreX, bas + respiration - parle); ctx.rotate(inclinaison);
+      if (niveauDegrade === 0) { ctx.shadowColor = 'rgba(255,170,40,.55)'; ctx.shadowBlur = W * .03; }
+      ctx.drawImage(im, -w / 2, -hauteur, w, hauteur);
+      ctx.restore();
+    };
+    if (videur.fondu < 1) dessiner(videur.posePrecedente, 1 - videur.fondu);
+    dessiner(videur.poseAffichee, videur.fondu);
+  }
+  function dessinerComptoir(t, dt) {
+    // Boutons verdict flottants, compacts, en bas à droite : lisibles,
+    // sans cabine ni cadre autour de Marco.
+    boutonT += dt;
+    const cy = H * .775;
+    ctx.save();
+    ctx.fillStyle = 'rgba(13,7,36,.72)';
+    arrondi(W * .655, cy - H * .034, W * .33, H * .068, H * .034); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,210,63,.55)'; ctx.lineWidth = Math.max(1.5, W * .003); ctx.stroke();
+    const defs = [
+      { genre: 'non', x: .715, couleur: '#ff3355', sombre: '#7a0f28', symbole: '✕' },
+      { genre: 'preuve', x: .82, couleur: '#ffb300', sombre: '#7a5200', symbole: '?', petit: true },
+      { genre: 'oui', x: .925, couleur: '#3ddc84', sombre: '#0f6b3a', symbole: '✓' },
+    ];
+    for (const b of defs) {
+      const actif = bouton === b.genre;
+      const r = W * (b.petit ? .024 : .031) * (actif ? 1 + Math.sin(boutonT * 14) * .08 : 1);
+      const cx = W * b.x;
+      ellipse(cx, cy + r * .22, r * 1.15, r * 1.15, '#0a0618');
+      const gb = ctx.createRadialGradient(cx - r * .35, cy - r * .4, r * .15, cx, cy, r);
+      gb.addColorStop(0, actif ? '#ffffff' : b.couleur);
+      gb.addColorStop(.45, b.couleur); gb.addColorStop(1, b.sombre);
+      ctx.save();
+      if (actif) { ctx.shadowColor = b.couleur; ctx.shadowBlur = W * .045; }
+      ctx.globalAlpha = actif ? 1 : .68;
+      ctx.fillStyle = gb; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.283); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = Math.max(1.5, W * .003);
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.283); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `900 ${r * 1.05}px system-ui, sans-serif`;
+      ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 3;
+      ctx.fillText(b.symbole, cx, cy + r * .05); ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+  }
+
+  /* Visiteur bloc stylisé propre : proportions jouet, marche bras/jambes,
+     pleurs avec larmes, joie, supplique, panique, danse. */
+  function dessinerVisiteur(p, t) {
+    const pos = p.racine.position, pr = proj(pos.x, pos.y, pos.z);
+    const danse = p.cible === 'danse', marche = ['marche', 'panique', 'moonwalk'].includes(p.cible);
+    const saut = p.cible === 'saut' ? Math.abs(Math.sin((t + p.phase) * 6)) * .35 : 0;
+    const rebond = danse ? Math.abs(Math.sin((t + p.phase) * 7.4)) * .22 : marche ? Math.abs(Math.sin((t + p.phase) * 9)) * .055 : Math.sin(t * 1.8 + p.phase) * .014;
+    const h = pr.echelle * 2.02 * p.app.taille * (p.echellePerso || 1);
+    const ySol = pr.y - (rebond + saut) * pr.echelle;
+    const w = h * .37 * p.app.large;
+    const a = p.app, bal = marche || danse ? Math.sin((t + p.phase) * (danse ? 7.4 : 9)) : 0;
+    const triste = p.humeur === 'triste' || p.cible === 'triste';
+    ctx.save(); ctx.globalAlpha = borne(p.alpha, 0, 1);
+    ellipse(pr.x, pr.y + h * .012, w * .55, h * .034, '#000000', .42 * p.alpha);
+    // Ressort sous le visiteur pendant la compression / l'éjection.
+    if (p.ressort > .02) {
+      const rh = h * .16 * p.ressort, rx = pr.x, ry = pr.y;
+      ctx.save(); ctx.strokeStyle = '#cfd8ff'; ctx.lineWidth = Math.max(2.5, w * .045); ctx.lineCap = 'round';
+      ctx.beginPath();
+      const spires = 4;
+      for (let i = 0; i <= spires * 2; i++) {
+        const k = i / (spires * 2), x = rx + (i % 2 ? 1 : -1) * w * .30 * (1 - k * .25), y = ry - k * rh;
+        if (i === 0) ctx.moveTo(rx, ry); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ellipse(rx, ry + h * .008, w * .38, h * .02, '#39406a');
+      ctx.restore();
+    }
+    ctx.translate(pr.x, ySol - (p.ressort > .02 && pos.y === 0 ? h * .10 * p.ressort : 0));
+    ctx.rotate((p.rot || 0) + (danse ? Math.sin((t + p.phase) * 7.4) * .09 : marche ? p.sens * .035 : 0));
+    ctx.scale(2 - (p.ecrasement || 1), p.ecrasement || 1); // squash & stretch
+    const contour = 'rgba(10,6,32,.55)';
+    // Jambes bloc + chaussures (balancement de marche opposé aux bras).
+    for (const c of [-1, 1]) {
+      const swing = (marche || danse) ? bal * c * .5 : 0;
+      ctx.save(); ctx.translate(c * w * .17, -h * .40); ctx.rotate(swing * (p.cible === 'moonwalk' ? -1 : 1));
+      ctx.fillStyle = a.short ? a.peau : a.bas;
+      arrondi(-w * .13, 0, w * .26, h * .34, w * .09); ctx.fill();
+      ctx.strokeStyle = contour; ctx.lineWidth = Math.max(1.5, w * .03); ctx.stroke();
+      if (a.short) { ctx.fillStyle = a.bas; arrondi(-w * .14, -h * .015, w * .28, h * .13, w * .08); ctx.fill(); }
+      ctx.fillStyle = '#f4f4f4'; arrondi(-w * .15, h * .315, w * .34, h * .055, w * .1); ctx.fill();
+      ctx.fillStyle = '#ff2d95'; ctx.fillRect(-w * .15, h * .352, w * .34, h * .018);
+      ctx.restore();
+    }
+    // Torse bloc dégradé + motif.
+    const g = ctx.createLinearGradient(0, -h * .80, 0, -h * .38);
+    g.addColorStop(0, a.haut); g.addColorStop(1, a.haut);
+    ctx.fillStyle = g; arrondi(-w * .47, -h * .80, w * .94, h * .44, w * .20); ctx.fill();
+    ctx.save(); arrondi(-w * .47, -h * .80, w * .94, h * .44, w * .20); ctx.clip();
+    ctx.fillStyle = 'rgba(0,0,0,.20)'; ctx.fillRect(w * .18, -h * .80, w * .29, h * .44);
+    ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(-w * .47, -h * .80, w * .16, h * .44);
+    if (a.motif === 0) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(0, -h * .60, w * .17, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#ffd23f'; ctx.font = `${w * .30}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('★', 0, -h * .595); }
+    else if (a.motif === 1) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(-w * .47, -h * .64, w * .94, h * .07); ctx.fillRect(-w * .47, -h * .52, w * .94, h * .045); }
+    else if (a.motif === 2) { ctx.fillStyle = 'rgba(10,6,32,.35)'; ctx.beginPath(); ctx.moveTo(-w * .47, -h * .44); ctx.lineTo(0, -h * .72); ctx.lineTo(w * .47, -h * .44); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+    ctx.strokeStyle = contour; ctx.lineWidth = Math.max(1.5, w * .032);
+    arrondi(-w * .47, -h * .80, w * .94, h * .44, w * .20); ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,.30)'; ctx.fillRect(-w * .47, -h * .425, w * .94, h * .035);
+    // Bras bloc : danse levés, supplique joints, panique en l'air, marche balancés.
+    for (const c of [-1, 1]) {
+      let ang;
+      if (danse) ang = c * (2.55 + Math.sin((t + p.phase) * 7.4 + c) * .45);
+      else if (p.cible === 'supplie') ang = c * -.55;
+      else if (p.cible === 'panique') ang = c * (2.4 + Math.sin(t * 16 + c * 2) * .5);
+      else if (p.cible === 'saut' || p.humeur === 'content') ang = c * 2.2;
+      else if (triste) ang = c * .12;
+      else ang = c * .28 + (marche ? bal * c * .55 : Math.sin(t * 1.8 + p.phase + c) * .06);
+      ctx.save(); ctx.translate(c * w * .44, -h * .745); ctx.rotate(ang);
+      ctx.fillStyle = a.manches ? a.haut : a.peau;
+      arrondi(-w * .105, -h * .01, w * .21, h * .30, w * .10); ctx.fill();
+      ctx.strokeStyle = contour; ctx.lineWidth = Math.max(1.5, w * .03); ctx.stroke();
+      ellipse(0, h * .315, w * .105, w * .105, a.peau);
+      ctx.restore();
+    }
+    // Tête bloc arrondie.
+    const teteY = -h * 1.045, teteH = h * .265, teteW = w * .86;
+    const penche = triste ? h * .018 : 0;
+    ctx.save(); ctx.translate(0, penche); ctx.rotate(triste ? .06 : 0);
+    ellipse(-teteW * .52, teteY + teteH * .55, w * .07, w * .09, a.peau);
+    ellipse(teteW * .52, teteY + teteH * .55, w * .07, w * .09, a.peau);
+    ctx.fillStyle = a.peau; arrondi(-teteW / 2, teteY, teteW, teteH, w * .24); ctx.fill();
+    ctx.save(); arrondi(-teteW / 2, teteY, teteW, teteH, w * .24); ctx.clip();
+    ctx.fillStyle = 'rgba(0,0,0,.10)'; ctx.fillRect(teteW * .22, teteY, teteW * .28, teteH);
+    ctx.restore();
+    ctx.strokeStyle = contour; ctx.lineWidth = Math.max(1.5, w * .03);
+    arrondi(-teteW / 2, teteY, teteW, teteH, w * .24); ctx.stroke();
+    // Cheveux selon coiffe.
+    ctx.fillStyle = a.cheveux;
+    if (a.coiffe === 0) { arrondi(-teteW * .54, teteY - h * .012, teteW * 1.08, teteH * .42, w * .22); ctx.fill(); }
+    else if (a.coiffe === 1) { arrondi(-teteW * .54, teteY - h * .012, teteW * 1.08, teteH * .40, w * .22); ctx.fill();
+      ellipse(0, teteY - h * .035, w * .17, w * .17, a.cheveux); }
+    else if (a.coiffe === 2) { arrondi(-teteW * .54, teteY - h * .012, teteW * 1.08, teteH * .42, w * .22); ctx.fill();
+      arrondi(-teteW * .60, teteY + teteH * .2, w * .20, h * .30, w * .09); ctx.fill();
+      arrondi(teteW * .60 - w * .20, teteY + teteH * .2, w * .20, h * .30, w * .09); ctx.fill(); }
+    else if (a.coiffe === 3) { for (let i = -2; i <= 2; i++) { ctx.beginPath();
+      ctx.moveTo(i * w * .13 - w * .07, teteY + teteH * .16); ctx.lineTo(i * w * .13, teteY - h * .075 - (2 - Math.abs(i)) * h * .012);
+      ctx.lineTo(i * w * .13 + w * .07, teteY + teteH * .16); ctx.closePath(); ctx.fill(); } }
+    else { arrondi(-teteW * .54, teteY - h * .008, teteW * 1.08, teteH * .26, w * .20); ctx.fill(); }
+    // Visage.
+    const yeuxY = teteY + teteH * .52, ecart = teteW * .21;
+    const fx = marche ? p.sens * w * .03 : 0;
+    ctx.strokeStyle = '#17110d'; ctx.fillStyle = '#17110d'; ctx.lineCap = 'round';
+    if (p.humeur === 'content') {
+      ctx.lineWidth = Math.max(2, w * .045);
+      for (const c of [-1, 1]) { ctx.beginPath(); ctx.arc(fx + c * ecart, yeuxY + w * .02, w * .075, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke(); }
+    } else {
+      ellipse(fx - ecart, yeuxY, w * .045, w * .065, '#17110d');
+      ellipse(fx + ecart, yeuxY, w * .045, w * .065, '#17110d');
+      ellipse(fx - ecart + w * .015, yeuxY - w * .022, w * .016, w * .016, '#ffffff');
+      ellipse(fx + ecart + w * .015, yeuxY - w * .022, w * .016, w * .016, '#ffffff');
+    }
+    // Sourcils selon humeur.
+    ctx.lineWidth = Math.max(1.8, w * .04);
+    for (const c of [-1, 1]) {
+      const pente = triste ? c * w * .045 : p.humeur === 'surpris' ? -w * .03 : 0;
+      ctx.beginPath();
+      ctx.moveTo(fx + c * ecart - w * .07, yeuxY - w * .115 + (triste ? -pente : 0));
+      ctx.lineTo(fx + c * ecart + w * .07, yeuxY - w * .115 + (triste ? pente : 0));
+      ctx.stroke();
+    }
+    // Bouche.
+    ctx.strokeStyle = '#7a3b2e'; ctx.lineWidth = Math.max(1.8, w * .042);
+    ctx.beginPath();
+    if (triste) ctx.arc(fx, teteY + teteH * .94, w * .13, Math.PI * 1.18, Math.PI * 1.82);
+    else if (p.humeur === 'surpris' || p.cible === 'panique') { ctx.arc(fx, teteY + teteH * .80, w * .07, 0, 6.283); }
+    else if (p.humeur === 'content') ctx.arc(fx, teteY + teteH * .70, w * .16, Math.PI * .12, Math.PI * .88);
+    else ctx.arc(fx, teteY + teteH * .72, w * .13, Math.PI * .18, Math.PI * .82);
+    ctx.stroke();
+    ellipse(fx - teteW * .34, teteY + teteH * .74, w * .085, w * .05, '#ff8fa8', .55);
+    ellipse(fx + teteW * .34, teteY + teteH * .74, w * .085, w * .05, '#ff8fa8', .55);
+    // Accessoires.
+    if (a.accessoire === 0) { // lunettes de soleil
+      ctx.fillStyle = '#101014';
+      arrondi(fx - ecart - w * .11, yeuxY - w * .075, w * .22, w * .15, w * .05); ctx.fill();
+      arrondi(fx + ecart - w * .11, yeuxY - w * .075, w * .22, w * .15, w * .05); ctx.fill();
+      trait(fx - ecart + w * .11, yeuxY - w * .03, fx + ecart - w * .11, yeuxY - w * .03, '#101014', Math.max(2, w * .035));
+    } else if (a.accessoire === 1) { // casquette
+      ctx.fillStyle = '#ff2d95';
+      ctx.beginPath(); ctx.arc(0, teteY + teteH * .30, teteW * .54, Math.PI, 0); ctx.closePath(); ctx.fill();
+      arrondi(-teteW * .54, teteY + teteH * .26, teteW * 1.08, h * .028, h * .014); ctx.fill();
+    } else if (a.accessoire === 2) { // boucle d'oreille dorée
+      ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = Math.max(2, w * .035);
+      ctx.beginPath(); ctx.arc(teteW * .52, teteY + teteH * .68, w * .055, 0, 6.283); ctx.stroke();
+    }
+    // Larmes animées quand il pleure.
+    if (p.pleure || triste) {
+      ctx.save(); ctx.fillStyle = '#6fd3ff';
+      for (const c of [-1, 1]) {
+        for (let i = 0; i < 3; i++) {
+          const k = ((t * 1.6 + i / 3 + (c > 0 ? .5 : 0)) % 1);
+          const lx = fx + c * (ecart + w * .05 + k * w * .10), ly = yeuxY + w * .05 + k * h * .17;
+          ctx.globalAlpha = (1 - k) * .95;
+          ctx.beginPath(); ctx.ellipse(lx, ly, w * .032, w * .055, c * .35, 0, 6.283); ctx.fill();
+        }
+        ctx.globalAlpha = .5;
+        ctx.beginPath(); ctx.ellipse(fx + c * ecart, yeuxY + h * .055, w * .028, h * .05, 0, 0, 6.283); ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.restore();
+    // Étiquette pseudo : seulement le visiteur principal et le suivant.
+    if (pos.z < .7) return;
+    ctx.save(); ctx.globalAlpha = borne(p.alpha, 0, 1);
+    const texte = p.nom.slice(0, 18);
+    ctx.font = `800 ${Math.max(9, h * .042)}px system-ui, sans-serif`;
+    const tw = ctx.measureText(texte).width + h * .065;
+    ctx.fillStyle = 'rgba(10,6,32,.88)'; arrondi(pr.x - tw / 2, ySol - h * 1.14, tw, h * .088, h * .042); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,210,63,.85)'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(texte, pr.x, ySol - h * 1.095);
+    ctx.restore();
+  }
+
+  function dessinerBenne(t) {
+    if (!benneEtat) return;
+    const pr = proj(1.35, 0, 1.5), w = W * .19, h = H * .10;
+    const y = pr.y + (1 - benneEtat.k) * H * .25;
+    ctx.save();
+    ellipse(pr.x, y + h * .02, w * .55, h * .10, '#000', .4);
+    const g = ctx.createLinearGradient(0, y - h, 0, y);
+    g.addColorStop(0, '#35b06e'); g.addColorStop(1, '#175c38');
+    ctx.fillStyle = g; arrondi(pr.x - w / 2, y - h, w, h, w * .07); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.stroke();
+    ctx.save(); ctx.translate(pr.x - w / 2, y - h); ctx.rotate(-benneEtat.couvercle * 1.85);
+    ctx.fillStyle = '#1d7a4a'; arrondi(0, -h * .13, w, h * .15, w * .05); ctx.fill(); ctx.restore();
+    ctx.font = `${h * .52}px system-ui`; ctx.textAlign = 'center'; ctx.fillText('🗑️', pr.x, y - h * .28);
+    ctx.restore();
+  }
+
+  function dessinerEffets(t, dt) {
+    if (marquage) {
+      marquage.t += dt;
+      const p = marquage.p, pr = proj(p.racine.position.x, 0, p.racine.position.z);
+      const k = marquage.t / marquage.d;
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k);
+      ctx.strokeStyle = marquage.couleur; ctx.lineWidth = W * .008;
+      ctx.beginPath(); ctx.ellipse(pr.x, pr.y, W * (.07 + k * .10), H * (.014 + k * .02), 0, 0, 6.283); ctx.stroke();
+      const g = ctx.createLinearGradient(0, H * .30, 0, pr.y);
+      g.addColorStop(0, marquage.couleur + '55'); g.addColorStop(1, marquage.couleur + '00');
+      ctx.fillStyle = g; ctx.beginPath();
+      ctx.moveTo(pr.x - W * .025, H * .30); ctx.lineTo(pr.x + W * .025, H * .30);
+      ctx.lineTo(pr.x + W * .10, pr.y); ctx.lineTo(pr.x - W * .10, pr.y); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      if (k >= 1) marquage = null;
+    }
+    for (let i = particules.length - 1; i >= 0; i--) {
+      const c = particules[i]; c.vie -= dt;
+      if (c.vie <= 0) { particules.splice(i, 1); continue; }
+      c.x += c.vx * dt; c.y += c.vy * dt; c.vy -= (c.gravite || .25) * dt; c.rot += c.vr * dt;
+      const pr = proj(c.x, c.y, c.z), s = c.taille * pr.echelle;
+      ctx.save(); ctx.translate(pr.x, pr.y); ctx.rotate(c.rot);
+      ctx.globalAlpha = Math.min(1, c.vie); ctx.fillStyle = c.couleur;
+      if (c.etoile) {
+        ctx.beginPath();
+        for (let j = 0; j < 8; j++) { const r = j % 2 ? s * .42 : s; const a = j * Math.PI / 4;
+          if (j === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+        ctx.closePath(); ctx.fill();
+      } else ctx.fillRect(-s / 2, -s / 4, s, s / 2);
+      ctx.restore();
+    }
+    for (let i = emojisVolants.length - 1; i >= 0; i--) {
+      const e = emojisVolants[i]; e.t += dt;
+      if (e.t < 0) continue;
+      const k = e.t / e.d;
+      if (k >= 1) { emojisVolants.splice(i, 1); continue; }
+      const pr = proj(e.x + e.dx * k, e.y + (e.fixe ? 0 : k * 1.1), e.z);
+      ctx.save(); ctx.globalAlpha = Math.min(1, (1 - k) * 4, k * 8 + .2);
+      ctx.font = `${e.taille * pr.echelle}px system-ui, "Noto Color Emoji", sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(e.emoji, pr.x, pr.y); ctx.restore();
+    }
+    if (flash) {
+      flash.t += dt;
+      const pr = proj(flash.x, flash.y, .6), r = W * (.12 + flash.t * .5);
+      const g = ctx.createRadialGradient(pr.x, pr.y, 0, pr.x, pr.y, r);
+      g.addColorStop(0, `rgba(255,255,255,${Math.max(0, .8 - flash.t * 2.4)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      if (flash.t > .4) flash = null;
+    }
+    if (niveauDegrade < 2) {
+      ctx.save(); ctx.fillStyle = '#fff';
+      for (let i = 0; i < 26; i++) {
+        const x = ((i * 137.5) % 100) / 100 * W, y = ((i * 89.3) % 55) / 100 * H;
+        ctx.globalAlpha = .18 + .5 * Math.abs(Math.sin(t * 1.6 + i * 1.7));
+        ctx.fillRect(x, y, 2, 2);
+      }
+      ctx.restore();
+    }
+  }
+
+  /* ---------- Taille, qualité, boucle + caméra cinématique ---------- */
   let dernierW = 0, dernierH = 0, dernierRatio = 0;
   function taille() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     ratioMax = ratioMaxPour(w, h, devicePixelRatio || 1);
     if (ratio > ratioMax) ratio = ratioMax;
-    if (w !== dernierW || h !== dernierH || ratio !== dernierRatio) { // setSize seulement si changé (E26)
+    if (w !== dernierW || h !== dernierH || ratio !== dernierRatio) {
       dernierW = w; dernierH = h; dernierRatio = ratio;
-      rendu.setPixelRatio(ratio);
-      rendu.setSize(w, h, false); camera.aspect = w / h;
-      camera.setViewOffset(w, h, 0, -descente * h, w, h);
-      camera.updateProjectionMatrix();
+      canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
     }
+    W = canvas.width; H = canvas.height;
   }
   addEventListener('resize', taille); taille();
 
-  let t = 0, avant = performance.now(), fps = 60, mesure = 0, images = 0, etatQualite = { rapides: 0, repos: 0 };
-  document.addEventListener('visibilitychange', () => { // retour d'arrière-plan : mesure repart à zéro (E27)
-    avant = performance.now(); mesure = 0; images = 0; etatQualite = { rapides: 0, repos: 0 };
+  /* Cache statique (fond, tapis, cordons, cabine) : rendu une fois par
+     taille, redessiné en une image par frame — long live plus léger. */
+  let cacheStatique = null, cacheW = 0, cacheH = 0, cacheFondPrete = false;
+  function rendreCache() {
+    if (!cacheStatique) cacheStatique = document.createElement('canvas');
+    cacheStatique.width = W; cacheStatique.height = H;
+    const vrai = ctx; ctx = cacheStatique.getContext('2d');
+    dessinerFondStatique(); dessinerCordons(); dessinerGuichetFond(0);
+    ctx = vrai; cacheW = W; cacheH = H; cacheFondPrete = prete(images['fond-club']);
+  }
+  let t = 0, avant = performance.now(), mesure = 0, nbImages = 0, etatQualite = { rapides: 0, repos: 0 };
+  let compteurLent = 0, compteurRapide = 0;
+  document.addEventListener('visibilitychange', () => {
+    avant = performance.now(); mesure = 0; nbImages = 0; etatQualite = { rapides: 0, repos: 0 };
   });
   function boucle(maintenant) {
     requestAnimationFrame(boucle);
     const brut = (maintenant - avant) / 1000, dt = Math.min(brut, .1); avant = maintenant; t += dt;
-    if (brut <= .5) { images++; mesure += brut; } // frame d'arrière-plan ignorée, pas de chute de résolution
-    if (mesure > 1.5) { // qualité adaptative avec hystérésis
-      fps = images / mesure; images = 0; mesure = 0;
-      const avantRatio = ratio;
+    if (brut <= .5) { nbImages++; mesure += brut; }
+    if (mesure > 1.5) {
+      fps = nbImages / mesure; nbImages = 0; mesure = 0;
       etatQualite = qualiteSuivante(ratio, fps, ratioMax, etatQualite);
-      ratio = etatQualite.ratio;
-      if (ratio !== avantRatio) taille();
-      // dégradé effets (en plus du DPR) : 2 fenêtres lentes -> niveau 1,
-      // 4 -> niveau 2 ; remontée seulement après 3 fenêtres rapides.
+      if (etatQualite.ratio !== ratio) { ratio = etatQualite.ratio; taille(); }
       if (fps < 40) { compteurLent++; compteurRapide = 0; }
       else if (fps >= 56) { compteurRapide++; compteurLent = 0; }
       else compteurLent = Math.max(0, compteurLent - 1);
@@ -947,63 +868,45 @@ export function creerScene(canvas) {
       if (batterieFaible) { niveauDegrade = Math.max(niveauDegrade, 1); if (ratio > 1.6) { ratio = 1.6; taille(); } }
       if (vise > niveauDegrade) niveauDegrade = vise;
       else if (niveauDegrade > 0 && compteurRapide >= 3) { niveauDegrade--; compteurRapide = 0; }
-      faisceaux.forEach(f => f.visible = niveauDegrade < 1);
-      feux.forEach(f => f.visible = niveauDegrade < 2);
-      etoiles.visible = niveauDegrade < 2;
-      reflets.forEach(r => r.material.opacity = [1, .7, .45, .25][niveauDegrade] * (r.userData.op ??= r.material.opacity));
     }
     for (const x of [...taches]) {
       x.t += dt; const k = x.d > 0 ? Math.min(1, x.t / x.d) : 1;
-      try { x.f(lisse(k), t); } catch { taches.delete(x); x.fin(); continue; } // une tâche qui lève ne fige plus la scène
+      try { x.f(lisse(k), t); } catch { taches.delete(x); x.fin(); continue; }
       if (k >= 1) { taches.delete(x); x.fin(); }
     }
-    try { animerPerso(videur, t, dt); } catch {}
-    for (const p of acteurs) { try { animerPerso(p, t, dt); } catch {} }
-    const temps = t * 2.07; // environ 124 battements par minute
-    const beat = Math.pow(1 - (temps % 1), 3);
-    // au repos, Marco se balance, hoche la tête en rythme, tape du pied et surveille la rue
-    const repos = videur.cible === 'crois' ? 1 : 0;
-    videur.racine.position.x = MARCO_X + Math.sin(t * .9) * .04 * repos;
-    videur.racine.rotation.y = .34 + Math.sin(t * .43) * .12 * repos; // trois-quarts vers l'invité
-    videur.tete.rotation.x += beat * .08 * repos;
-    videur.tete.rotation.y += Math.sin(t * .55) * Math.abs(Math.sin(t * .21)) * .42 * repos;
-    videur.jd.g.rotation.x += beat * .16 * repos;
-    fete = Math.max(0, fete - dt);
-    portes.forEach((p, i) => p.rotation.y += ((i ? 1 : -1) * (.17 + porteOuverte.v * .83) * 1.62 - p.rotation.y) * Math.min(1, dt * 7)); // entrouvertes au repos
-    lumiereSol.material.opacity += ((.14 + porteOuverte.v * .62) - lumiereSol.material.opacity) * dt * 6;
-    interieur.intensity = 9 + beat * 7 + porteOuverte.v * 16;
-    rose.intensity = 13 + beat * 6; cyan.intensity = 13 - beat * 5;
-    haloEnseigne.material.opacity = (.3 + beat * .16) * (Math.sin(t * 23.7) > .985 ? .55 : 1); // micro-scintillement enseigne
-    neonCyan.opacity = .86 + .14 * Math.sin(t * 2.3); neonRose.opacity = .86 + .14 * Math.sin(t * 2.3 + 2.1); neonOr.opacity = .9 + .1 * beat;
-    feux.forEach((f, i) => { f.material.opacity = .35 + .55 * Math.abs(Math.sin(t * 3.1 + i * 1.7)); f.position.x = PORTE_X + Math.sin(t * 1.3 + i * 2) * .5; });
-    if (niveauDegrade < 3) ombres.forEach((o, i) => { o.position.y = Math.abs(Math.sin(temps * Math.PI + i)) * .14; o.rotation.z = Math.sin(t * 3 + i) * .12; }); // silhouettes figées au palier 3
-    faisceaux.forEach((f, i) => { f.rotation.z = (i ? -1 : 1) * (.25 + Math.sin(t * (fete ? 3.5 : .7) + i) * .35); f.material.opacity = fete ? .16 : .05 + beat * .03; });
-    if (fete && Math.random() < dt * [16, 9, 5, 0][niveauDegrade]) pluie(16, rnd(-.8, 1.6), 3.9, rnd(-.3, 1.4));
-    flash.material.opacity = Math.max(0, flash.material.opacity - dt * 3.5);
-    let confettisActifs = false;
-    vit.forEach((c, i) => {
-      if (c.vie <= 0) return;
-      confettisActifs = true;
-      c.vie -= dt; c.v.y -= 4.2 * dt; c.v.multiplyScalar(1 - dt * .9); c.p.addScaledVector(c.v, dt); if (c.p.y < .03) { c.p.y = .03; c.v.set(0, 0, 0); }
-      mtx.position.copy(c.p); mtx.rotation.set(t * 6 + c.r, t * 4 + c.r, c.r); mtx.scale.setScalar(c.vie > 0 ? 1 : 0); mtx.updateMatrix(); confettis.setMatrixAt(i, mtx.matrix);
-    });
-    if (confettisActifs) confettis.instanceMatrix.needsUpdate = true;
-    // caméra proposition 3 : léger trois-quarts, Marco gros plan à gauche,
-    // porte/file en profondeur à droite ; zoom = vrai gros plan Marco.
-    const etroit = Math.max(1, (9 / 16) / camera.aspect);
-    secousse = Math.max(0, secousse - dt);
-    plan += (planVise - plan) * (1 - Math.exp(-dt * 6));
-    camera.position.set(
-      .3 + Math.sin(t * .23) * .14 * (1 - plan) - .55 * plan + (Math.random() - .5) * secousse * .14,
-      2.28 + Math.sin(t * .31) * .05 + .3 * plan + (Math.random() - .5) * secousse * .14,
-      (7.15 - 2.6 * plan) * etroit);
-    camera.lookAt(.24 - .7 * plan, 1.08 + .85 * plan, -.4 + 1.35 * plan);
-    // visage de Marco : lunettes qui glissent, sourire
-    const surpris = videur.humeur === 'surpris';
-    lunettes.position.y += ((surpris ? -.075 : 0) - lunettes.position.y) * Math.min(1, dt * 14);
-    if (surpris) videur.yeux.forEach(y => y.scale.set(1.45, 1.45, 1)); else videur.yeux.forEach(y => y.scale.x = y.scale.z = 1);
-    if (machoire) machoire.position.y = .1 - (videur.parle > 0 ? Math.abs(Math.sin(t * 17)) * .022 : 0);
-    if (!contextePerdu) { try { rendu.render(scene, camera); } catch {} }
+    fete = Math.max(0, fete - dt); disco = Math.max(0, disco - dt);
+    videur.parle = Math.max(0, videur.parle - dt);
+    if (fete > 0 && Math.random() < dt * [14, 8, 4, 0][niveauDegrade]) pluie(14, rnd(-.8, 1.6), 3.9, rnd(-.3, 1.4));
+    plan += (planVise - plan) * (1 - Math.exp(-dt * 3.4)); // mouvements caméra doux
+    taille();
+    if (!W || !H) return;
+    ctx.save();
+    if (secousse > 0) { secousse = Math.max(0, secousse - dt); ctx.translate((Math.random() - .5) * secousse * W * .02, (Math.random() - .5) * secousse * H * .012); }
+    /* Caméra cinématique globale : plan large d'attente (léger travelling),
+       zoom/pan vers visiteur + guichet au verdict, retour large ensuite. */
+    const echelleCam = 1.01 + plan * .17;
+    const foyerX = W * (.50 + plan * .07) + Math.sin(t * .13) * W * .007 * (1 - plan);
+    const foyerY = H * (.545 + plan * .028) + Math.cos(t * .11) * H * .0035 * (1 - plan);
+    ctx.translate(W / 2, H * .55);
+    ctx.scale(echelleCam, echelleCam);
+    ctx.translate(-foyerX, -foyerY);
+    if (!cacheStatique || cacheW !== W || cacheH !== H || (!cacheFondPrete && prete(images['fond-club']))) rendreCache();
+    ctx.drawImage(cacheStatique, 0, 0, W, H);
+    dessinerFondDynamique(t);
+    dessinerPorte(t);
+    const tries = [...acteurs].sort((a, b) => a.racine.position.z - b.racine.position.z);
+    for (const p of tries) if (p.racine.position.z < .4) dessinerVisiteur(p, t);
+    dessinerAmpoules(t);
+    dessinerMarco(t);
+    dessinerComptoir(t, dt);
+    for (const p of tries) if (p.racine.position.z >= .4) dessinerVisiteur(p, t);
+    dessinerBenne(t);
+    dessinerEffets(t, dt);
+    ctx.restore();
+    // Vignette cinéma légère (hors caméra).
+    const v = ctx.createRadialGradient(W / 2, H * .45, H * .3, W / 2, H * .5, H * .85);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(5,2,15,.40)');
+    ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
   }
   requestAnimationFrame(boucle);
   return api;
