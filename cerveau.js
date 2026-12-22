@@ -130,7 +130,7 @@ const MOTS_MASQUES = new Set([
   // haineux
   'negre', 'negresse', 'negro', 'bougnoule', 'bamboula', 'youpin', 'youtre', 'tapette', 'tarlouze', 'travelo', 'gouine', 'chinetoque', 'bicot',
 ].map(canonMasque));
-export const VERSION_CERVEAU = 15; // v27 : +95 phrases Marco validées (96e déjà présente) ; sécurité v25 inchangée
+export const VERSION_CERVEAU = 17; // v32 : demande claire de danser/rentrer = verdict, jamais question en boucle // v27 : +95 phrases Marco validées (96e déjà présente) ; sécurité v25 inchangée
 /* Diffamation : accusations graves visant Marco, le patron, le club ou une
    personne (voleur, escroc, criminel, actes violents allégués…). Règle
    permanente de Mehdi : jamais affichées, citées, lues ni envoyées à Groq ;
@@ -321,7 +321,9 @@ const I = {
       'Voilà quelqu’un qui sait se tenir. Entre.', 'Attitude nickel, tenue nickel : porte ouverte.',
       'Je te confie la piste, ne la casse pas.'
     ] },
-  bagarre: { d: 'non', // v30 (Mehdi) : bagarre générique libre, lue par Marco, recalée avec humour, jamais masquée ex: ['je viens mettre le bordel', 'je vais tout casser', 'je veux me battre', 'chercher la bagarre', 'foutre le feu à la boîte', 'frapper quelqu un', 'semer le chaos'],
+  // v30 (Mehdi) : bagarre générique libre, lue par Marco, recalée avec humour, jamais masquée.
+  // v32 : le commentaire avalait ex: sur la même ligne -> chargerCerveau plantait, sens désactivé, alerte mots.json.
+  bagarre: { d: 'non', ex: ['je viens mettre le bordel', 'je vais tout casser', 'je veux me battre', 'chercher la bagarre', 'foutre le feu à la boîte', 'frapper quelqu un', 'semer le chaos'],
     re: [/bordel|bagarre|baston|emeute|chaos|grabuge/, /(tout|va|vais) (casser|peter|detruire|bruler|demolir|retourner|defoncer)/, /\b(casser|taper|frapper|cogner|boxer|agresser|tabasser|defoncer)\b/, /me battre/, /(mettre|foutre) le feu/, /\b(embrouille|esclandre)/],
     r: [
       'Casser l’ambiance ? Pas ce soir.', 'J’ai une porte pour toi : la sortie.',
@@ -931,6 +933,13 @@ export function habillerVerdict(message, v, reponse, pseudo) {
   const localSecu = jugerLocal(message);
   if (['insulte', 'danger', 'bagarre', 'diffamation', 'haine'].includes(localSecu.intention)) return localSecu;
   if (!v || typeof v !== 'object') v = jugerLocal(message); // repli local immédiat
+  // v32 : demande claire et paisible de rentrer danser (« je suis venu
+  // danser », « je peux rentrer danser s'il te plaît ») : verdict direct.
+  // Une réponse « preuve » de l'IA ne la renvoie pas en question en boucle.
+  if (!reponse && v.d === 'preuve') {
+    const clair = jugerLocal(message);
+    if (clair.d === 'oui' && ['fete', 'poli', 'calme'].includes(clair.intention)) v = clair;
+  }
   if (contenuHaineux(v.replique) || contenuHaineux(v.question))
     return { ...verdictHaine(), source: v.source || 'local' }; // réponse contaminée rejetée
   if (!['oui', 'non', 'preuve'].includes(v.d)) v.d = 'preuve';
@@ -1017,7 +1026,7 @@ export async function chargerCerveau({ timeoutMs = 8000, url = 'mots.json', fetc
       if (!Number.isInteger(i) || i < 0 || i >= maxFormes) return degrade('mots.json illisible (index de mot invalide)');
     }
     VEC = { q, dim: d.dim, formes: d.formes };
-    for (const k in I) I[k].v = I[k].ex.map(vecteur).filter(Boolean);
+    for (const k in I) I[k].v = (I[k].ex || []).map(vecteur).filter(Boolean); // v32 : jamais de plantage si ex absent
     etatCerveau.sens = true; etatCerveau.raison = '';
     return { ok: true, raison: '' };
   } catch (e) {

@@ -1,7 +1,7 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
-const VERSION_JEU = 31; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
-import { creerScene } from './scene.js?v=18';
-import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=16';
+const VERSION_JEU = 33; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
+import { creerScene } from './scene.js?v=20';
+import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=17';
 import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=16';
 
 const $ = id => document.getElementById(id);
@@ -141,8 +141,10 @@ function creerClub({ capacite = CAPACITE_CLUB, missionObjectif = MISSION_ENTREES
   return {
     entrer({ nom, k, badge = '', raison = '', score = 0 }) {
       const deja = piste.find(x => x.k === k);
+      let rotation = false;
       if (deja) { deja.badge = badge || deja.badge; }
-      else if (piste.length < capacite) piste.push({ nom, k, badge, depuis: Date.now() }); // plein : mission/mur comptent, piste plafonnée
+      else if (piste.length < capacite) piste.push({ nom, k, badge, depuis: Date.now() });
+      else { piste.shift(); piste.push({ nom, k, badge, depuis: Date.now() }); rotation = true; } // v32 : la piste tourne, le compteur ne retombe jamais à 0
       if (raison) {
         mur = mur.filter(x => x.k !== k);
         mur.push({ nom, k, badge, raison: String(raison).slice(0, 70), score });
@@ -152,7 +154,7 @@ function creerClub({ capacite = CAPACITE_CLUB, missionObjectif = MISSION_ENTREES
       mission++;
       const missionReussie = mission >= objectif;
       if (missionReussie) { missionsReussies++; mission = 0; objectif += 25; }
-      return { plein: piste.length >= capacite, missionReussie, dansClub: piste.length };
+      return { plein: piste.length >= capacite && !rotation, rotation, missionReussie, dansClub: piste.length };
     },
     rouvrir() { piste = []; },
     demarrerDJ(maintenant = Date.now(), likesRequis = DJ_LIKES, dureeMs = DJ_DUREE_MS) {
@@ -191,6 +193,7 @@ const statutSpectateur = (k, vipGift = false) => {
 };
 let signaturePiste = '', minuteurReouverture = 0, minuteurJackpot = 0;
 let minuteurInterieur = 0, dernierApercuInterieur = 0, dernierEntreK = '';
+let rotationRangs = 0, minuteurRotation = 0, finInterieur = 0; // v33 : les rangs tournent, chacun passe devant en grand
 function confettisInterieur(n = 70) {
   const z = $('confettisInterieur'); if (!z) return;
   const couleurs = ['#ff2d95', '#ffd23f', '#3ddc84', '#6fe8ff', '#c2a8ff'];
@@ -210,14 +213,26 @@ function montrerInterieur(duree = 3800) {
   if (!lance || pause || $('panneau')?.classList.contains('ouvert')) return false;
   const z = $('interieur'); if (!z) return false;
   signaturePiste = ''; majPiste();
+  $('bulle')?.replaceChildren(); // v32 : bulle porte effacée en entrant
   z.classList.add('visible'); $('cadre').classList.add('interieur-ouvert');
   dernierApercuInterieur = Date.now();
+  clearInterval(minuteurRotation); // v33 : rotation des rangs toutes les 5 s
+  minuteurRotation = setInterval(() => {
+    if (!interieurVisible() || club.etat().dansClub <= 8) return;
+    rotationRangs += 8; signaturePiste = ''; majPiste();
+  }, 5000);
   clearTimeout(minuteurInterieur);
-  if (duree > 0) minuteurInterieur = setTimeout(cacherInterieur, duree);
+  // v33 : un affichage plus court (fête) ne referme jamais l'intérieur
+  // avant la fin déjà prévue (ex. bouton CLUB 9 s).
+  if (duree > 0) {
+    finInterieur = Math.max(finInterieur, Date.now() + duree);
+    minuteurInterieur = setTimeout(cacherInterieur, Math.max(0, finInterieur - Date.now()));
+  } else finInterieur = Infinity;
   return true;
 }
 function cacherInterieur() {
-  clearTimeout(minuteurInterieur);
+  finInterieur = 0;
+  clearTimeout(minuteurInterieur); clearInterval(minuteurRotation);
   $('interieur')?.classList.remove('visible'); $('cadre')?.classList.remove('interieur-ouvert');
 }
 const interieurVisible = () => !!$('interieur')?.classList.contains('visible');
@@ -225,14 +240,12 @@ function majPiste() {
   const zone = $('piste'); if (!zone) return;
   const e = club.etat();
   const signature = JSON.stringify([e.piste.map(x => x.k + x.badge), e.mur.map(x => x.k + x.score),
-    e.mission, e.objectif, e.dj ? [e.dj.likes, e.dj.requis] : null, dernierEntreK]);
+    e.mission, e.objectif, e.dj ? [e.dj.likes, e.dj.requis] : null, dernierEntreK, rotationRangs]);
   if (signature === signaturePiste) return;
   signaturePiste = signature;
   const titre = `🪩 ${e.dansClub} DANS LE CLUB · ${e.places} place${e.places > 1 ? 's' : ''}`;
-  const mission = e.dj
-    ? `🎧 DJ : tapotez ! ${Math.min(e.dj.likes, e.dj.requis)}/${e.dj.requis} likes`
-    : `🎯 Mission : ${e.mission}/${e.objectif} entrées → fête géante`;
-  const jauge = 'scaleX(' + Math.min(1, e.dj ? e.dj.likes / e.dj.requis : e.mission / e.objectif) + ')';
+  const mission = `🎯 Mission : ${e.mission}/${e.objectif} entrées → fête géante`; // v32 : toujours synchronisée, le DJ est dans le booth
+  const jauge = 'scaleX(' + Math.min(1, e.mission / e.objectif) + ')';
   $('clubTitre').textContent = titre;
   $('missionTexte').textContent = mission;
   $('missionBarre').style.transform = jauge;
@@ -244,20 +257,35 @@ function majPiste() {
     : e.dansClub ? 'Tout le monde danse !' : 'La piste vous attend !';
   // v31 : tous les entrés visibles, pseudos entiers. Les plus récents
   // devant en grand, les anciens en fond plus petits mais visibles.
-  const devant = e.piste.slice(-6), milieu = e.piste.slice(-14, -6), fond = e.piste.slice(0, -14);
-  const remplir = (id, liste) => {
+  // v33 : rangs 8/8/8 et rotation — l'ordre tourne par groupes de 8,
+  // donc chaque danseur finit devant en grand, pseudo lisible.
+  const decalage = e.piste.length ? rotationRangs % e.piste.length : 0;
+  const ordre = e.piste.slice(decalage).concat(e.piste.slice(0, decalage));
+  const fond = ordre.slice(0, 8), milieu = ordre.slice(8, 16), devant = ordre.slice(16, 24);
+  const remplir = (id, liste, base, ref, plancher) => {
     const zoneR = $(id); if (!zoneR) return;
     zoneR.replaceChildren(...liste.map(x => {
-      const d = el('div', 'danseurGrand' + (x.k === dernierEntreK ? ' nouveau' : ''));
-      const img = el('i');
       let h = 0; for (const c of x.k) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-      img.style.backgroundPosition = (h % 8) * (100 / 7) + '% 0';
-      img.style.animationDelay = ((h % 10) * .09) + 's';
-      d.append(img, el('span', '', (x.badge ? x.badge + ' ' : '') + '@' + x.nom));
+      const d = el('div', 'danseurGrand style' + (h % 4) + (x.k === dernierEntreK ? ' nouveau' : ''));
+      const img = el('i');
+      // v33 : deux poses de danse (bras levés / pas de côté) en fondu,
+      // décalées par danseur pour ne pas danser en robot synchronisé.
+      img.style.setProperty('--posx', (h % 8) * (100 / 7) + '%');
+      img.style.setProperty('--delai', (-(h % 12) * .11) + 's');
+      img.append(el('b', 'pose poseA'), el('b', 'pose poseB'));
+      const texte = (x.badge ? x.badge + ' ' : '') + '@' + x.nom;
+      // v33 : coupures propres aux _ et . pour équilibrer les 2 lignes.
+      const etiquette = el('span', '', texte.replace(/([_.])/g, '$1\u200b'));
+      // v33 : police adaptative douce (racine), plancher lisible relevé,
+      // pseudo toujours entier, au plus 2 lignes.
+      etiquette.style.fontSize = Math.max(plancher, base * Math.min(1, Math.sqrt(ref / Math.max(1, texte.length)))) + 'cqw';
+      d.append(img, etiquette);
       return d;
     }));
   };
-  remplir('rangeeDevant', devant); remplir('rangeeMilieu', milieu); remplir('rangeeFond', fond);
+  remplir('rangeeDevant', devant, 3.4, 14, 2.65);
+  remplir('rangeeMilieu', milieu, 3.05, 13, 2.4);
+  remplir('rangeeFond', fond, 2.75, 12, 2.2);
   $('pisteVideGrand')?.classList.toggle('visible', !e.piste.length);
   const nouveau = e.piste.find(x => x.k === dernierEntreK);
   if ($('bienvenueClub')) $('bienvenueClub').textContent = nouveau && e.piste.length <= 8 ? '🎉 BIENVENUE @' + nouveau.nom + ' !' : '';
@@ -290,18 +318,15 @@ function enregistrerEntreeClub(v, bonusScore = 0) {
   const raison = !v.masque && !contenuHaineux(v.message) ? v.message : '';
   const res = club.entrer({ nom: nomSur(v.nom), k: v.k, badge: statut.badge,
     raison, score: raison ? scoreRaison(raison, bonusScore + (v.vip ? 15 : 0)) : 0 });
-  dernierEntreK = v.k;
+  dernierEntreK = v.k; rotationRangs = 0; // v33 : le nouveau entré démarre devant
   signaturePiste = ''; majPiste(); signatureCompteurs = ''; compteurs();
   if (res.missionReussie)
     setTimeout(() => feteClub('MISSION RÉUSSIE : FÊTE GÉANTE !',
       'Mission réussie, la famille ! Le DJ monte le son, tout le monde danse !'), 1200);
-  if (res.plein) {
+  if (res.plein) // v32 : fête quand la piste se remplit, puis rotation sans vider
     setTimeout(() => feteClub('CLUB COMPLET : C’EST LA FÊTE !',
-      'Club complet ! On danse un coup, et on rouvre les portes !'), res.missionReussie ? 3500 : 1200);
-    clearTimeout(minuteurReouverture);
-    minuteurReouverture = setTimeout(() => { club.rouvrir(); signaturePiste = ''; majPiste();
-      banniere('NOUVELLE SOIRÉE : LA PISTE ROUVRE !', '#3ddc84'); }, 7000);
-  }
+      'Club complet ! On danse un coup, la piste tourne pour les suivants !'), res.missionReussie ? 3500 : 1200);
+  else if (res.rotation && !interieurVisible()) banniere('🪩 LA PISTE TOURNE : place aux suivants !', '#3ddc84');
   return res;
 }
 function afficherJackpot(nom) {
@@ -895,7 +920,7 @@ function ajuster(cible, zone, depart, plancher = 1.9) {
   const longueur = (cible.textContent || '').length;
   let t = longueur > 220 ? Math.min(depart, 2.6) : longueur > 150 ? Math.min(depart, 3.2)
     : longueur > 100 ? Math.min(depart, 3.9) : depart;
-  for (; t >= plancher; t -= .25) { cible.style.fontSize = t + 'cqw'; if (cible.scrollHeight <= cible.clientHeight + 1 && cible.offsetHeight <= zone.clientHeight - 4) break; }
+  for (; t >= plancher; t -= .25) { cible.style.fontSize = t + 'cqw'; if (cible.scrollHeight <= cible.clientHeight + 1 && cible.scrollWidth <= cible.clientWidth + 1 && cible.offsetHeight <= zone.clientHeight - 4 && cible.offsetWidth <= zone.clientWidth) break; }
   if (t < plancher) cible.style.fontSize = plancher + 'cqw';
 }
 const passages = new Map(); // qui est déjà venu pendant ce LIVE
@@ -966,6 +991,7 @@ function banniere(texte, couleur) {
 let minuteurBulle = 0;
 carte.jetonPhoto = 0; // A4 : jeton anti-photo périmée
 function bulle(texte, qui, duree = 4000, secondaire = false) {
+  if (interieurVisible()) return; // v32 : jamais sur le mur des légendes ni le DJ
   if (contenuHaineux(texte)) texte = REPLIQUE_HAINE;
   qui = qui ? nomSur(qui) : qui;
   // E17 : une bulle secondaire (cadeau, réaction) n'invalide pas les
@@ -1012,6 +1038,10 @@ function evincerFaibles(classement, noms, max = 500) {
 let signatureCompteurs = '';
 function compteurs() {
   if (trancheEuler) { domEulerEnAttente = true; return; }
+  $('nOui').textContent = club.etat().dansClub; // v32 : chiffres toujours frais
+  $('nNon').textContent = stats.non;
+  $('nBenne').textContent = stats.benne;
+  $('nFile').textContent = file.length;
   evincerFaibles(stats.habitues, stats.habituesNoms);
   evincerFaibles(stats.donateurs, stats.donateursNoms);
   const mur = club.etat().mur;
@@ -1025,7 +1055,13 @@ function compteurs() {
     modeMur ? mur.map(x => [x.k, x.score]) : null]);
   if (signature !== signatureCompteurs) {
     signatureCompteurs = signature;
-    $('nOui').textContent = club.etat().dansClub; // v31 compteur unique synchronisé $('nNon').textContent = stats.non; $('nBenne').textContent = stats.benne;
+    // v32 : compteur unique synchronisé — dans le club identique partout,
+    // RECALÉS et BENNE mis à jour à chaque verdict (le commentaire v31
+    // avalait ces deux affectations, d'où le compteur figé).
+    $('nOui').textContent = club.etat().dansClub;
+    $('nNon').textContent = stats.non;
+    $('nBenne').textContent = stats.benne;
+    $('nFile').textContent = file.length;
     $('vip').classList.toggle('dons', dons);
     $('vip').classList.toggle('mur', modeMur);
     if (modeMur) { // v30 : mur des légendes, meilleures raisons, 1er pseudo doré
@@ -1064,19 +1100,16 @@ function majAttente() {
     for (let t = lignes.length > 2 ? 2.6 : lignes.length > 1 ? 3 : 3.6; t >= 1.7; t -= .25) { q.style.fontSize = t + 'cqw'; if (q.scrollHeight <= q.clientHeight + 1) break; }
 }
 
-let classementDons = false, classementMode = 0; // v30 : 0 entrées, 1 cadeaux, 2 mur des légendes
+let classementDons = false, classementMode = 0, minuteurMurPorte = 0; // v30 : 0 entrées, 1 cadeaux, 2 mur des légendes
 // V20 (proposition 3) : le panneau CADEAUX est permanent en bas à droite,
 // aucun réglage ne le masque. Le classement a sa propre bande à droite et
 // alterne entrées/cadeaux toutes les 8 s ; le réglage cMenu ne peut masquer
 // que ce classement, jamais les informations des dons.
 function majBande() { $('cadre').classList.toggle('sans-classement', !cfg.menu); }
-setInterval(() => {
-  classementMode = (classementMode + 1) % 3;
-  if (classementMode === 1 && !Object.keys(stats.donateurs).length) classementMode = 2;
-  if (classementMode === 2 && !club.etat().mur.length) classementMode = 0;
-  classementDons = classementMode === 1;
-  signatureCompteurs = ''; compteurs();
-}, 8000);
+// v32 : panneau Top STABLE à la porte (plus d'alternance automatique qui
+// le faisait apparaître/disparaître/changer toutes les 8 s). Le mur des
+// légendes vit en géant dans l'intérieur ; le bouton test l'affiche à la
+// porte 15 s puis le Top revient, une seule fois, sans clignotement.
 function eclair(couleur) {
   const f = $('flash'); f.classList.remove('on'); void f.offsetWidth;
   f.style.boxShadow = `inset 0 0 18cqw 5cqw ${couleur}`; f.classList.add('on');
@@ -1253,6 +1286,9 @@ function preparer() {
 // Sinon la banque locale répond immédiatement, sans attente ni quota.
 function meriteIA(v) {
   if (v.reponse) return true;
+  // v32 : demande claire de rentrer danser = verdict local immédiat
+  // (personnalisé par l'extrait), jamais une question en boucle via l'IA.
+  try { const l = jugerLocal(v.message); if (l.d === 'oui' && ['fete', 'poli', 'calme'].includes(l.intention)) return false; } catch {}
   const m = String(v.message || '').trim();
   const mots = m.split(/\s+/).filter(Boolean).length;
   if (mots >= 6 || m.length >= 42) return true;
@@ -1512,8 +1548,12 @@ function armerExpirationPreuve(v, delai = DELAI_PREUVE) {
   v.expire = setTimeout(() => {
     if (pause) { v._restePreuve = 1000; return; } // la reprise réarmera
     if (enPreuve.delete(v.k)) {
-      bulle('Trop tard pour ta preuve, ' + v.nom + ' !', null, 3000, true);
-      stats.non++; compteurs(); majAttente();
+      // v32 : timeout = verdict recalé complet (compteur + annonce),
+      // le visiteur n'est jamais avalé sans verdict.
+      dernierVerdict.set(v.k, 'non');
+      stats.non++; signatureCompteurs = ''; compteurs(); majAttente();
+      bulle('Trop tard pour ta preuve, ' + v.nom + ' ! Recalé, retente ta chance !', null, 3500, true);
+      dire('Trop tard pour ta preuve, ' + nomSur(v.nom) + ' ! Recalé, retente ta chance !', 1, false, false, PRIO.verdict);
     }
   }, delai);
 }
@@ -1551,7 +1591,7 @@ async function servir() {
   if (perdu()) return;
   await attendreSiPause(g); if (perdu()) return;
   let d = res;
-  if (v.reponse && d.d === 'preuve') d = { ...d, d: 'non' };
+  if (v.reponse && d.d === 'preuve') d = local(v); // v32 : la réponse tranche (oui/non selon contenu), jamais une 2e question
   v.masque = v.masque || d.masque;
   if (d.securite || d.masque || casSecurite(v.message, d) || casSecurite(v.avant, null)) noterSecurite(v.k);
   // un cadeau ne force jamais l'entrée sur un cas de sécurité (mineur, arme, bagarre, ivre, insulte, masqué)
@@ -1593,16 +1633,19 @@ async function servir() {
     stats.oui++;
     stats.habitues[v.k] = (stats.habitues[v.k] || 0) + 1;
     (stats.habituesNoms ||= Object.create(null))[v.k] = v.nom;
+    signatureCompteurs = ''; compteurs(); // v32 : compteur monte tout de suite
     jouer('oui'); tampon('ENTRÉ ✓', '#3ddc84'); eclair('#3ddc84'); scene.marquer(v.perso, 'oui'); banniere('BIENVENUE AU PARADIS !', '#3ddc84');
     enregistrerEntreeClub(v); // v31 : il apparaît sur la piste géante, pseudo entier
     await scene.accepter(v.perso, Math.floor(Math.random() * 4), v.vip);
     montrerInterieur(file.length ? 1800 : 3800); // caméra entre dans le club, le verdict suivant referme
   } else if (!d.securite && (['arme', 'insulte'].includes(d.gag) || (d.masque && Math.random() < .5))) {
-    stats.benne++;
+    stats.benne++; stats.non++; // v32 : benne = recalé aussi, les deux montent
+    signatureCompteurs = ''; compteurs();
     jouer('non'); tampon('BANNI ✕', '#ff4d66'); eclair('#ff2244'); scene.marquer(v.perso, 'non'); banniere('À LA BENNE !', '#ffb300');
     await Promise.all([scene.jeter(v.perso), chute(v, d, vite)]);
   } else {
     stats.non++;
+    signatureCompteurs = ''; compteurs(); // v32 : RECALÉS monte à chaque rejet, tout de suite
     jouer('non'); tampon(d.securite ? 'PAS CE SOIR' : 'RECALÉ ✕', '#ff4d66'); eclair('#ff2244'); scene.marquer(v.perso, 'non'); banniere(d.intention === 'detresse' ? 'PRENDS SOIN DE TOI' : d.securite ? 'À BIENTÔT' : 'RENTRE CHEZ TOI !', '#ff4d66');
     await Promise.all([scene.refuser(v.perso, Math.floor(Math.random() * 4)), chute(v, d, vite)]);
   }
@@ -1681,6 +1724,7 @@ function crediterEntree(v) { // tournée générale : mêmes crédits qu'une ent
   stats.habitues[v.k] = (stats.habitues[v.k] || 0) + 1;
   (stats.habituesNoms ||= Object.create(null))[v.k] = v.nom;
   enregistrerEntreeClub(v, 20); // v30 : tournée générale = piste aussi, sans doublon
+  signatureCompteurs = ''; compteurs(); // v32
 }
 // Petit cadeau (niveau 1) : bénéfice appliqué une seule fois, jamais
 // stocké en plus d'un passage en cours (courant avant verdict, preuve).
@@ -2172,7 +2216,7 @@ document.addEventListener('visibilitychange', () => {
     if (echeances.abo) echeances.abo += duree;
   }
   if (!pause) for (const v of enPreuve.values()) if (!v.cadeauEnAttente) armerExpirationPreuve(v, v._restePreuve || DELAI_PREUVE);
-  arbitre.reprise(); ranger(); majAbonnes(); majLikes(); majPiste(); majFileInfo(); compteurs(); feteLikesSiDue();
+  arbitre.reprise(); ranger(); majAbonnes(); majLikes(); majPiste(); compteurs(); // v32 : compteurs synchronisés dès l'ouverture majPiste(); majFileInfo(); compteurs(); feteLikesSiDue();
 });
 
 /* ---------- Mode test ---------- */
@@ -2189,7 +2233,7 @@ function majEtatDemarrage() {
   if (erreurScene) soucis.push('⚠️ Mode dégradé sans image (' + (contenuHaineux(erreurScene) ? 'erreur masquée' : erreurScene) + ') : le jeu continue, Marco juge et parle. Recharge la page pour retenter.');
   if (!etatCerveau.sens && etatCerveau.raison) soucis.push('⚠️ Mode dégradé : ' + etatCerveau.raison + ' — le sens des phrases est désactivé, Marco juge avec les tournures connues et l’IA si une clé est saisie.');
   const texte = soucis.join(' ');
-  if ($('avertissement')) $('avertissement').textContent = texte;
+  if ($('avertissement')) $('avertissement').textContent = ''; // v32 : rien à l'accueil, détail dans Réglages seulement
   if ($('etatDemarrage')) $('etatDemarrage').textContent = (texte ? texte + ' ' : 'Démarrage normal : image illustrée et sens des phrases actifs. ') + '(version ' + VERSION_JEU + ')';
 }
 // enlève la barre du navigateur et la barre d'état (causes habituelles d'une bande sombre)
@@ -2256,8 +2300,13 @@ const actions = {
     $('panneau').classList.remove('ouvert'); },
   feteLikes() { if (exigerLancement()) { aimer(PALIER - (likes % PALIER) || PALIER); $('panneau').classList.remove('ouvert'); } },
   pistePleine() { if (!exigerLancement()) return;
-    for (let i = club.etat().dansClub; i < CAPACITE_CLUB; i++)
-      enregistrerEntreeClub({ nom: testeur(), k: 'piste' + i + '_' + Date.now(), message: 'Je viens danser toute la nuit avec la famille du Paradis Club', vip: i % 5 === 0 });
+    if (club.etat().dansClub >= CAPACITE_CLUB) // v32 : déjà pleine = rotation d'un nouveau danseur
+      enregistrerEntreeClub({ nom: 'nouveau_danseur', k: 'nouveau_danseur_' + Date.now(), message: 'Je viens danser toute la nuit avec la famille du Paradis Club' });
+    const longs = ['reine_du_dancefloor_paris', 'tonton_gerard_officiel_93', 'mamie_disco_la_legende']; // v32 : pseudos longs réels dans le test
+    for (let i = club.etat().dansClub; i < CAPACITE_CLUB; i++) {
+      const nomLong = longs[i];
+      enregistrerEntreeClub({ nom: nomLong || testeur(), k: (nomLong || 'piste' + i) + '_' + Date.now(), message: 'Je viens danser toute la nuit avec la famille du Paradis Club', vip: i % 5 === 0 });
+    }
     $('panneau').classList.remove('ouvert'); },
   murLegendes() { if (!exigerLancement()) return;
     [['reine_du_dancefloor', 'Je danse mieux que le DJ et je connais toutes les paroles par cœur'],
@@ -2265,6 +2314,8 @@ const actions = {
      ['jade', 'Mon sourire illumine le club, promis je mets l’ambiance toute la nuit']]
       .forEach(([nom, message], i) => enregistrerEntreeClub({ nom, k: nom + '_' + Date.now(), message, vip: i === 0 }, 30 - i * 10));
     classementMode = 2; classementDons = false; signatureCompteurs = ''; compteurs();
+    clearTimeout(minuteurMurPorte);
+    minuteurMurPorte = setTimeout(() => { classementMode = 0; signatureCompteurs = ''; compteurs(); }, 15000);
     $('panneau').classList.remove('ouvert'); },
   missionFete() { if (!exigerLancement()) return;
     const e = club.etat();
@@ -2342,7 +2393,7 @@ const actions = {
 };
 $('panneau').addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) actions[a](); });
 $('saisie').addEventListener('keydown', e => { if (e.key === 'Enter') actions.envoyer(); });
-$('boutonClub').onclick = () => montrerInterieur(7000);
+$('boutonClub').onclick = () => montrerInterieur(9000); // v33 : le temps de voir la rotation des rangs
 $('boutonPorte').onclick = () => cacherInterieur();
 $('roue').onclick = () => { compteurs(); majDiagnostic(); $('panneau').classList.toggle('ouvert'); };
 let appui = 0;
@@ -2436,7 +2487,7 @@ if (window.visualViewport) {
 $('panneau').addEventListener('focusin', e => {
   if (e.target.matches('input,select')) setTimeout(() => e.target.scrollIntoView({ block: 'center' }), 250);
 });
-chargerCerveau().then(() => {
+chargerCerveau({ url: 'mots.json?v=33' }).then(() => { // v32 : mots.json inclus au zip, cache busté
   $('lancer').disabled = false; $('lancer').textContent = 'Ouvrir la boîte'; majEtatDemarrage();
 }).catch(() => { // ceinture et bretelles : chargerCerveau ne rejette plus
   $('lancer').disabled = false; $('lancer').textContent = 'Ouvrir la boîte'; majEtatDemarrage();
@@ -2450,5 +2501,5 @@ window.videur = {
   diag: () => ({ chat: diag.chat, cadeaux: diag.cadeaux, likes: diag.likes, abonnes: diag.abonnes,
     sociaux: diag.sociaux, inconnus: diag.inconnus, perimes: diag.perimes, doublons: diag.doublons,
     dernier: diag.dernier, typesInconnus: diag.typesInconnus.map(x => ({ type: contenuHaineux(x.type) ? 'type masqué' : x.type, n: x.n })) }),
-  scene: { get fps() { return scene.fps; }, get ratio() { return scene.ratio; }, infos: () => scene.infos() },
+  scene: { get fps() { return scene.fps; }, get ratio() { return scene.ratio; }, infos: () => scene.infos(), etiquettes: () => scene.etiquettes ? scene.etiquettes() : [] },
 };

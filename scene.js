@@ -6,7 +6,7 @@
 // nos visiteurs bloc stylisés. Même API que la scène v21 : moteur, phrases,
 // mèmes, voix et sécurité inchangés. Cible iPhone 16 Pro Max, cadre 9:16,
 // zones sûres TikTok, long live, descente qualité auto.
-export const VERSION_SCENE = 18; // aligné sur l'import scene.js?v=17 de jeu.js
+export const VERSION_SCENE = 20; // v33 poses danse + pseudos lisibles : étiquettes de file anti-chevauchement mesuré // aligné sur l'import scene.js?v=17 de jeu.js
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const borne = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -124,7 +124,7 @@ export function creerScene(canvas) {
   const images = {};
   for (const nom of ['fond-club', 'marco-neutre', 'marco-oui', 'marco-non', 'visiteurs']) {
     const im = new Image(); im.decoding = 'async';
-    im.src = new URL('./' + nom + '.webp?v=25', import.meta.url).href;
+    im.src = new URL('./' + nom + '.webp?v=33', import.meta.url).href;
     images[nom] = im;
   }
   const prete = im => im && im.complete && im.naturalWidth > 0;
@@ -322,6 +322,7 @@ export function creerScene(canvas) {
     get fps() { return fps; }, get ratio() { return ratio; }, get contextePerdu() { return contextePerdu; }, videur,
     portes(ouvert) { porteOuverte.v = ouvert ? 1 : 0; },
     infos: () => ({ appels: 16 + acteurs.size * 10 + particules.length, triangles: 0, degrade: niveauDegrade }),
+    etiquettes: () => etiquettesPosees.map(e => ({ ...e })), // v32 : rects étiquettes (test recouvrement)
   };
 
   async function gag(p, nom) {
@@ -680,6 +681,7 @@ export function creerScene(canvas) {
      visiteur au contrôle porte son pseudo en doré. Pilule toujours dans le
      cadre (clampée), police réduite pour tenir, rangs impairs décalés en
      hauteur pour ne pas se chevaucher, jamais sur l'enseigne PARADIS Club. */
+  let etiquettesPosees = []; // v32 : rects posés cette image, anti-chevauchement
   function dessinerEtiquette(p, pr, ySol, h, alpha) {
     const rang = (p.rangFile === null || p.rangFile === undefined) ? null : p.rangFile;
     if (rang === null && p.racine.position.z < .7) return;
@@ -700,8 +702,17 @@ export function creerScene(canvas) {
     const echelleCam = 1.01 + plan * .17;
     const xVis = W * (.50 + plan * .055) - W * .5 / echelleCam;
     const lx = borne(pr.x - tw / 2, xVis + W * .008, xVis + W / echelleCam - tw - W * .008);
-    const ly = rang !== null ? H * (.522 - rang * .029)
+    let ly = rang !== null ? H * (.540 - rang * .034)
       : Math.max(H * .345, ySol - h * 1.10 - th);
+    // v32 : résolution de collision — si l'étiquette recouvre une déjà
+    // posée cette image (file en cascade, pseudos longs), on la remonte
+    // par pas d'une hauteur d'étiquette jusqu'à zéro recouvrement.
+    for (let essai = 0; essai < 6; essai++) {
+      const choc = etiquettesPosees.find(e => lx < e.x + e.w && lx + tw > e.x && ly < e.y + e.h && ly + th > e.y);
+      if (!choc) break;
+      ly = choc.y - th - H * .004;
+    }
+    etiquettesPosees.push({ x: lx, y: ly, w: tw, h: th, rang });
     ctx.save(); ctx.globalAlpha = alpha;
     if (p.prioritaireFile && rang !== null) {
       const g = ctx.createLinearGradient(lx, ly, lx + tw, ly);
@@ -795,7 +806,22 @@ export function creerScene(canvas) {
     ctx.scale((2 - squash) * (p.sens < 0 && marche ? -1 : 1), squash * pasY);
     const im = images.visiteurs, cw = im.naturalWidth / 8;
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = detail >= 2 ? 'medium' : 'high';
-    ctx.drawImage(im, (a.sprite || 0) * cw, 0, cw, im.naturalHeight, -w / 2, -h, w, h);
+    // v33 : atlas 3 poses (0 neutre, 1 bras levés, 2 pas de côté).
+    // Danse/applaudissements/saut : alternance des poses 1 et 2 en fondu
+    // sur le rythme, pieds au sol, pas de glissade.
+    const lh = im.naturalHeight / 3, sx = (a.sprite || 0) * cw;
+    const pose = (ligne, alphaPose) => {
+      ctx.save(); ctx.globalAlpha = alpha * alphaPose;
+      ctx.drawImage(im, sx, ligne * lh, cw, lh, -w / 2, -h, w, h);
+      ctx.restore();
+    };
+    if (danse || applaudit || p.cible === 'saut') {
+      const battement = ((t + p.phase) * 1.85) % 1;
+      const fondu = Math.min(1, Math.max(0, (battement - .38) / .14));
+      const pair = Math.floor((t + p.phase) * 1.85) % 2 === 0;
+      pose(pair ? 1 : 2, 1 - fondu);
+      if (fondu > 0) pose(pair ? 2 : 1, fondu);
+    } else pose(0, 1);
     if (p.pleure || triste) {
       for (const c of [-1, 1]) for (let i = 0; i < 3; i++) {
         const k = ((t * 1.5 + i / 3 + (c > 0 ? .5 : 0)) % 1);
@@ -1597,6 +1623,7 @@ export function creerScene(canvas) {
     ctx.drawImage(cacheStatique, 0, -OY, W, HFULL);
     dessinerFondDynamique(t);
     dessinerPorte(t);
+    etiquettesPosees = []; // v32
     const tries = [...acteurs].sort((a, b) => a.racine.position.z - b.racine.position.z);
     for (const p of tries) if (p.racine.position.z < .4) dessinerVisiteur(p, t);
     dessinerAmpoules(t);

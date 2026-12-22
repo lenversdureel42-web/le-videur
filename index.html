@@ -228,7 +228,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
 #missionBarre{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,#ff2d95,#ffd23f);transition:transform .4s}
 #danseurs{position:relative;flex:1 1 auto;min-height:calc(var(--hd)*0.052);display:flex;align-items:flex-end;justify-content:space-evenly;gap:1cqw;border-bottom:2px solid #ffd23f66;background:repeating-linear-gradient(90deg,#ffffff14 0 12.5%,transparent 12.5% 25%)}
 .danseur{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;flex:1 1 0}
-.danseur i{display:block;width:min(5.4cqw,calc(var(--hd)*0.030));height:calc(var(--hd)*0.040);flex:0 0 auto;background-image:url('visiteurs.webp?v=31');background-size:800% 100%;background-repeat:no-repeat;animation:dansePiste .55s ease-in-out infinite alternate;filter:drop-shadow(0 3px 4px #000a)}
+.danseur i{display:block;width:min(5.4cqw,calc(var(--hd)*0.030));height:calc(var(--hd)*0.040);flex:0 0 auto;background-image:url('visiteurs.webp?v=33');background-size:800% 100%;background-repeat:no-repeat;animation:dansePiste .55s ease-in-out infinite alternate;filter:drop-shadow(0 3px 4px #000a)}
 @keyframes dansePiste{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(calc(var(--hd)*-0.006)) rotate(2deg)}}
 .danseur span{max-width:100%;white-space:nowrap;overflow:hidden;font-weight:800;font-size:min(2cqw,calc(var(--hd)*0.0115));line-height:1.1;color:#fff;text-shadow:0 1px 3px #000;background:#0d0724b8;border-radius:99px;padding:0 .7cqw}
 .pistePlus{position:absolute;right:1cqw;top:0;background:#0d0724cc;border-radius:99px;padding:0 1.2cqw}
@@ -285,7 +285,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
 .rangee{position:absolute;left:1cqw;right:1cqw;display:flex;align-items:flex-end;justify-content:space-evenly;gap:.6cqw}
 .rangee.fond{bottom:64%;height:34%}.rangee.milieu{bottom:31%;height:36%}.rangee.devant{bottom:0;height:40%}
 .danseurGrand{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;flex:1 1 0;min-width:0;height:100%}
-.danseurGrand i{display:block;background-image:url('visiteurs.webp?v=31');background-size:800% 100%;background-repeat:no-repeat;animation:dansePiste .55s ease-in-out infinite alternate;filter:drop-shadow(0 5px 6px #000b)}
+.danseurGrand i{display:block;background-image:url('visiteurs.webp?v=33');background-size:800% 100%;background-repeat:no-repeat;animation:dansePiste .55s ease-in-out infinite alternate;filter:drop-shadow(0 5px 6px #000b)}
 .rangee.devant .danseurGrand i{width:min(13.5cqw,calc(var(--hd)*0.072));height:calc(var(--hd)*0.108)}
 .rangee.milieu .danseurGrand i{width:min(10.5cqw,calc(var(--hd)*0.056));height:calc(var(--hd)*0.084)}
 .rangee.fond .danseurGrand i{width:min(8cqw,calc(var(--hd)*0.043));height:calc(var(--hd)*0.064)}
@@ -335,16 +335,109 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
 #bienvenueClub{top:calc(var(--sat) + var(--hd)*0.410)}
 
 #murGeant .legendeGeante small{font-size:min(2.5cqw,calc(var(--hd)*0.0132))}
+
+/* ===== v32 finition : espaces, bulle entière, zéro recouvrement mesuré,
+   intérieur sans zone vide, Top stable, accueil sans avertissement ===== */
+#avertissement{display:none}
+#cadre:has(#accueil) #roue,#cadre:has(#accueil) #sortieSpectateur,#cadre:has(#accueil) #boutonClub,
+#cadre:has(#accueil) #bulle,#cadre:has(#accueil) #tampon,#cadre:has(#accueil) #banniere,
+#cadre:has(#accueil) #reactionMeme,#cadre:has(#accueil) #etatP,#cadre:has(#accueil) #attente{visibility:hidden}
+/* Bulle Marco : zone élargie, texte normal avec espaces, jamais tronquée à droite */
+#bulle{left:50cqw;right:2cqw;top:calc(var(--oy) + var(--hd)*0.238);height:calc(var(--hd)*0.084);z-index:7}
+#bulle div{width:auto;max-width:100%;overflow:visible;overflow-wrap:break-word;word-break:normal;white-space:pre-wrap}
+#bulle .mot{display:inline}
+#carte p{overflow-wrap:break-word;word-break:normal}
+#menu div{white-space:normal;overflow-wrap:break-word}
+/* Top stable : mur à la porte en retour à la ligne, citations entières */
+#vip{top:calc(var(--oy) + var(--hd)*0.216);height:calc(var(--hd)*0.086)}
+#vip .legende{flex-wrap:wrap;align-content:center;row-gap:0}
+#vip .legende small{white-space:normal;overflow:visible;overflow-wrap:break-word;font-size:min(1.95cqw,calc(var(--hd)*0.0108));flex:1 0 100%}
+#abonnes{top:calc(var(--oy) + var(--hd)*0.306)}
+/* Preuves : bandeau compact sous les abonnés, ne masque ni Top ni abonnés */
+#cadre.preuves-actives #vip,#cadre.preuves-actives #abonnes{visibility:visible}
+#attente{left:2cqw;right:58cqw;top:calc(var(--oy) + var(--hd)*0.368);height:auto;max-height:calc(var(--hd)*0.098);z-index:7}
+#attente div{flex:0 1 auto;font-size:min(2.7cqw,calc(var(--hd)*0.0148));overflow-wrap:break-word}
+/* Enfile intégré au panneau piste : stable, aucun panneau remplacé */
+#piste #enfile{position:static;display:none;min-height:0;max-height:none;background:#0d0724b8;border:1px solid #7c4dff88;border-radius:2cqw;padding:calc(var(--hd)*0.0025) 2cqw;font-weight:800;font-size:min(2.4cqw,calc(var(--hd)*0.0132));line-height:1.14;overflow-wrap:break-word;text-align:center}
+#piste #enfile.visible{display:block}
+#cadre:has(#enfile.visible) #vip{visibility:visible}
+/* Bas porte : rappel raccourci, CLUB au-dessus de RÉGLAGES, piste au-dessus */
+#rappel{left:6cqw;right:40cqw;bottom:calc(max(16.5cqh,calc(var(--sab) + var(--hd)*0.135)) + var(--hd)*0.0375)}
+#boutonClub{right:2.5cqw;bottom:calc(max(16.5cqh,calc(var(--sab) + var(--hd)*0.135)) + var(--hd)*0.0375);height:calc(var(--hd)*0.0315);padding:0 3cqw}
+#piste{bottom:calc(max(16.5cqh,calc(var(--sab) + var(--hd)*0.135)) + var(--hd)*0.075)}
+#tampon{top:calc(var(--oy) + var(--hd)*0.458)}
+#banniere{top:calc(var(--oy) + var(--hd)*0.518)}
+/* Intérieur : en-tête étroit à gauche, PORTE en haut à droite sans toucher la mission */
+#interieurHaut{left:2cqw;right:31cqw;top:calc(var(--sat) + var(--hd)*0.010)}
+#interieurEnseigne{font-size:min(6.1cqw,calc(var(--hd)*0.031));white-space:nowrap}
+#clubTitreGrand{font-size:min(4.2cqw,calc(var(--hd)*0.022));white-space:nowrap}
+#missionTexteGrand{font-size:min(2.75cqw,calc(var(--hd)*0.0145))}
+#interieurHaut .missionJauge{width:76%}
+#boutonPorte{top:calc(var(--sat) + var(--hd)*0.012);right:2.5cqw;height:calc(var(--hd)*0.032);padding:0 2.8cqw}
+/* Mur géant compact, citations entières en retour à la ligne */
+#murGeant{top:calc(var(--sat) + var(--hd)*0.104);height:calc(var(--hd)*0.188)}
+#murGeant .legendeGeante small{font-size:min(2.28cqw,calc(var(--hd)*0.0124));overflow-wrap:break-word;white-space:normal;flex:1 1 100%;min-width:0;padding-left:calc(var(--hd)*0.016)}
+/* DJ juste sous le mur, piste collée sous le DJ : plus de zone rose vide */
+#djBooth{left:20cqw;right:20cqw;top:calc(var(--sat) + var(--hd)*0.302);height:calc(var(--hd)*0.050)}
+#bouleDisco{top:calc(var(--hd)*-0.009);left:4cqw;font-size:min(5.6cqw,calc(var(--hd)*0.029))}
+#pisteGeante{top:calc(var(--sat) + var(--hd)*0.358);bottom:calc(max(19.6cqh,calc(var(--sab) + var(--hd)*0.162)));background:repeating-linear-gradient(90deg,#ffffff20 0 2px,transparent 2px 12.5%),repeating-linear-gradient(0deg,#ffd23f2b 0 2px,transparent 2px 16.66%),radial-gradient(ellipse 95% 70% at 50% 62%,#ff2d9530,transparent 72%),linear-gradient(180deg,#2a0a4d66,#12072a99)}
+.rangee{left:.5cqw;right:.5cqw;gap:.3cqw}
+.rangee.fond{bottom:63%;height:37%}.rangee.milieu{bottom:30%;height:37%}.rangee.devant{bottom:0;height:39%}
+.danseurGrand{padding:0 .2cqw}
+.danseurGrand i{flex:0 1 auto;min-height:0}
+.rangee.devant .danseurGrand i{width:min(13cqw,calc(var(--hd)*0.070));height:calc(var(--hd)*0.106)}
+.rangee.milieu .danseurGrand i{width:min(10.4cqw,calc(var(--hd)*0.056));height:calc(var(--hd)*0.090)}
+.rangee.fond .danseurGrand i{width:min(8.2cqw,calc(var(--hd)*0.045));height:calc(var(--hd)*0.070)}
+.danseurGrand span{width:112%;max-width:112%;margin:0 -6%;overflow-wrap:anywhere;word-break:break-word;line-height:1.04}
+#bienvenueClub{top:calc(var(--sat) + var(--hd)*0.362)}
+#interieurBas{bottom:calc(max(14.4cqh,calc(var(--sab) + var(--hd)*0.118)));font-size:min(3.3cqw,calc(var(--hd)*0.0175))}
+#cadre.interieur-ouvert #bulle{visibility:hidden}
+#enseigne .club,#interieurEnseigne .club{margin-left:1.1cqw}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
 @keyframes monte{from{opacity:0}}
 @keyframes frappe{from{transform:scale(3) rotate(-9deg);opacity:0}}
+
+/* ===== v33 : pseudos longs lisibles partout + poses de danse illustrées =====
+   Rangs 8/8/8 (au lieu de 10/8/6) : chaque étiquette a ~12,4cqw de large.
+   Rotation des rangs toutes les 6 s dans l'intérieur : chacun passe devant
+   en grand. Atlas visiteurs 3 poses (neutre / bras levés / pas de côté)
+   alternées en fondu, 4 styles de danse, proportions réelles (plus écrasé). */
+.rangee.fond{bottom:65%;height:35%}.rangee.milieu{bottom:32%;height:36%}.rangee.devant{bottom:0;height:39%}
+.danseurGrand i{position:relative;flex:0 0 auto;background:none;overflow:visible}
+.rangee.devant .danseurGrand i{width:calc(var(--hd)*0.0415);height:calc(var(--hd)*0.112)}
+.rangee.milieu .danseurGrand i{width:calc(var(--hd)*0.035);height:calc(var(--hd)*0.095)}
+.rangee.fond .danseurGrand i{width:calc(var(--hd)*0.0295);height:calc(var(--hd)*0.080)}
+.danseurGrand i .pose{position:absolute;inset:0;background-image:url('visiteurs.webp?v=33');background-size:800% 300%;background-repeat:no-repeat;filter:drop-shadow(0 5px 6px #000b)}
+.danseurGrand i .poseA{background-position:var(--posx) 50%;animation:poseA 1.24s ease-in-out infinite;animation-delay:var(--delai,0s)}
+.danseurGrand i .poseB{background-position:var(--posx) 100%;animation:poseB 1.24s ease-in-out infinite;animation-delay:var(--delai,0s)}
+@keyframes poseA{0%,40%{opacity:1}52%,90%{opacity:0}100%{opacity:1}}
+@keyframes poseB{0%,40%{opacity:0}52%,90%{opacity:1}100%{opacity:0}}
+.danseurGrand i{animation:danseV33a .62s ease-in-out infinite alternate;animation-delay:var(--delai,0s)}
+.danseurGrand.style1 i{animation-name:danseV33b}
+.danseurGrand.style2 i{animation-name:danseV33c}
+.danseurGrand.style3 i{animation-name:danseV33d}
+@keyframes danseV33a{from{transform:translate(0,0) rotate(-2.6deg) scaleY(.99)}to{transform:translate(0,calc(var(--hd)*-0.012)) rotate(2.6deg) scaleY(1.01)}}
+@keyframes danseV33b{from{transform:translate(calc(var(--hd)*-0.006),0) rotate(-1.6deg)}50%{transform:translate(0,calc(var(--hd)*-0.016)) rotate(0deg) scaleY(1.015)}to{transform:translate(calc(var(--hd)*0.006),0) rotate(1.6deg)}}
+@keyframes danseV33c{from{transform:translateY(0) rotate(-3.4deg) scaleX(.97)}to{transform:translateY(calc(var(--hd)*-0.009)) rotate(3.4deg) scaleX(1.03)}}
+@keyframes danseV33d{from{transform:translate(calc(var(--hd)*0.005),calc(var(--hd)*-0.004)) rotate(2deg)}50%{transform:translate(0,0) rotate(0deg) scaleY(.975)}to{transform:translate(calc(var(--hd)*-0.005),calc(var(--hd)*-0.004)) rotate(-2deg)}}
+.danseurGrand span{width:112%;max-width:112%;margin:0 -6%;padding:calc(var(--hd)*0.0016) .5cqw;border-radius:1.4cqw;background:#0d0724e6;line-height:1.08}
+.rangee.devant .danseurGrand span{font-size:min(3.4cqw,calc(var(--hd)*0.018))}
+.rangee.milieu .danseurGrand span{font-size:min(3.05cqw,calc(var(--hd)*0.0162))}
+.rangee.fond .danseurGrand span{font-size:min(2.75cqw,calc(var(--hd)*0.0148))}
+.danseurGrand{animation:entreeRang .55s ease-out}
+@keyframes entreeRang{from{transform:translateY(calc(var(--hd)*0.018));opacity:.25}to{transform:translateY(0);opacity:1}}
+@media (prefers-reduced-motion:reduce){.danseurGrand i,.danseurGrand i .pose,.danseurGrand{animation:none}.danseurGrand i .poseB{opacity:0}}
+.danseur i{background-size:800% 300%;background-position-y:50%}
+.danseurGrand:nth-child(even) span{margin-bottom:calc(var(--hd)*0.014)}
+.danseurGrand:first-child span{transform:translateX(6%)}
+.danseurGrand:last-child span{transform:translateX(-6%)}
 </style>
 </head>
 <body>
 <div id="cadre">
   <canvas id="scene"></canvas>
   <div id="flash"></div>
-  <div class="calque" id="haut"><div id="titre">version 31</div></div>
+  <div class="calque" id="haut"><div id="titre">version 33</div></div>
   <button id="roue" aria-label="Réglages">⚙ RÉGLAGES</button>
   <button id="sortieSpectateur" aria-label="Quitter le mode spectateur et ouvrir les réglages">⚙ RÉGLAGES</button>
   <div class="calque" id="enseigne" aria-label="Le Paradis Club"><span class="couronne">♛</span>PARADIS<span class="club">Club</span></div>
@@ -365,6 +458,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
     <div class="pisteHaut"><b id="clubTitre">🪩 0 DANS LE CLUB · 24 places</b><span id="missionTexte">🎯 Mission : 0/50 entrées → fête géante</span></div>
     <div class="missionJauge"><i id="missionBarre"></i></div>
     <div id="fileInfo"><div class="fileNombre"><b id="fileAttenteN">0</b><span>⏳ EN ATTENTE</span></div><div id="fileControle">🎯 0 AU CONTRÔLE</div><div id="entreesGratuites">🎟️ Entrées gratuites : 5/5</div></div>
+    <div id="enfile" aria-live="polite"></div>
   </section>
   <button id="boutonClub" aria-label="Voir l’intérieur du club en plein écran">🪩 CLUB</button>
   <section id="interieur" aria-live="polite" aria-label="Intérieur plein écran du Paradis Club">
@@ -397,7 +491,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
       <li>Preuve demandée ? Réponds à sa question.</li>
       <li>Les cadeaux donnent des avantages.</li>
       <li>🎟️ Entrées gratuites limitées : elles se rechargent lentement, le jeu reste gratuit.</li>
-      <li>🪩 Accepté ? La caméra entre dans le club : tu danses sur la piste géante, pseudo affiché en entier.</li>
+      <li>🪩 Accepté ? La caméra entre dans le club : tu danses sur la piste géante, pseudo affiché en entier, et les rangs tournent pour que tout le monde passe devant.</li>
       <li>🚪 Bouton CLUB : voir l’intérieur plein écran à tout moment. Un verdict reprend toujours la main.</li>
       <li>👑 Meilleures raisons au mur des légendes. ⭐ habitué, 💎 VIP, 👑 légende.</li>
       <li>🎯 Mission collective : 50 entrées = fête géante. 🎧 Le DJ lance des danses, tapote !</li>
@@ -409,7 +503,6 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
     </div>
   </section>
   <div class="calque" id="abonnes"></div>
-  <div class="calque" id="enfile" aria-live="polite"></div>
   <div class="calque" id="bulle"></div>
   <div class="calque" id="attente"></div>
   <div class="calque" id="consigne">🚪 Marco attend le prochain…</div>
@@ -424,7 +517,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
     <button class="cmd fort" id="lancer" disabled>Chargement…</button>
   </div>
   <div id="panneau">
-    <div id="entetePanneau"><div class="etat" style="color:#ffd76a;font-weight:900;font-size:15px">Le Videur — version 31</div><div id="etatConnexion">Connexion TikTok : non connecté</div><div class="etat" id="etatDemarrage"></div></div>
+    <div id="entetePanneau"><div class="etat" style="color:#ffd76a;font-weight:900;font-size:15px">Le Videur — version 33</div><div id="etatConnexion">Connexion TikTok : non connecté</div><div class="etat" id="etatDemarrage"></div></div>
     <div class="grille">
       <button class="cmd" data-a="pause" id="bPause">⏸ Pause</button>
       <button class="cmd" data-a="passer">⏭ Passer</button>
@@ -541,6 +634,6 @@ setTimeout(function () {
   if (roue && panneau) roue.onclick = function () { panneau.classList.toggle('ouvert'); };
 }, 10000);
 </script>
-<script type="module" src="jeu.js?v=31"></script>
+<script type="module" src="jeu.js?v=33"></script>
 </body>
 </html>
