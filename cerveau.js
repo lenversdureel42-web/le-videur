@@ -130,7 +130,7 @@ const MOTS_MASQUES = new Set([
   // haineux
   'negre', 'negresse', 'negro', 'bougnoule', 'bamboula', 'youpin', 'youtre', 'tapette', 'tarlouze', 'travelo', 'gouine', 'chinetoque', 'bicot',
 ].map(canonMasque));
-export const VERSION_CERVEAU = 14; // v25 : batterie d'attaque élargie (menaces, argot, collées)
+export const VERSION_CERVEAU = 15; // v27 : +95 phrases Marco validées (96e déjà présente) ; sécurité v25 inchangée
 /* Diffamation : accusations graves visant Marco, le patron, le club ou une
    personne (voleur, escroc, criminel, actes violents allégués…). Règle
    permanente de Mehdi : jamais affichées, citées, lues ni envoyées à Groq ;
@@ -661,7 +661,9 @@ export const PHRASES_MARCO = {
     '{pseudo}, la piste te dit merci en rythme.', 'Marco note ton nom dans son cœur de videur.',
     'Merci {pseudo}, tu fais partie de la fête.', 'Ce cadeau a réveillé mon meilleur sourire.',
     '{pseudo}, voilà comment on fait sourire Marco.', 'Merci ! Même mes lunettes dansent un peu.',
-    '{pseudo}, ton cadeau vaut un applaudissement de Marco.'
+    '{pseudo}, ton cadeau vaut un applaudissement de Marco.',
+    'Merci pour le cadeau, la famille, ça fait plaisir.', 'Ça, c’est de la générosie, respect à toi.',
+    'Wow, merci ! La piste te dit merci aussi.', 'Merci la team, chaque cadeau fait grandir le club.'
   ],
   cadeauMoyen: [
     '{pseudo}, quel cadeau ! Le tapis rouge se déroule.', 'Merci {pseudo} ! Marco sort son plus beau sourire.',
@@ -671,7 +673,9 @@ export const PHRASES_MARCO = {
     'Merci ! Voilà un donateur qui a de la classe.', '{pseudo}, la soirée te doit un grand merci.',
     'Ce cadeau fait battre le cœur du Paradis Club.', 'Marco est impressionné, et ce n’est pas rien, {pseudo}.',
     '{pseudo}, tu mets des étoiles dans ma soirée.', 'Merci pour ce beau cadeau, la fête continue !',
-    '{pseudo}, ton nom brille plus fort que l’enseigne.', 'Un grand merci, et que la musique monte !'
+    '{pseudo}, ton nom brille plus fort que l’enseigne.', 'Un grand merci, et que la musique monte !',
+    'Oh, un cadeau ! {pseudo}, tu sais parler au videur.', 'Le cadeau est arrivé, l’ambiance monte d’un cran.',
+    'Merci champion, tu illumines la porte ce soir.', 'Un cadeau pour Marco ? T’as gagné mon sourire.'
   ],
   cadeauGros: [
     'TOURNÉE GÉNÉRALE ! Merci {pseudo}, quelle générosité !', '{pseudo}, tu viens de secouer tout le Paradis Club !',
@@ -683,7 +687,9 @@ export const PHRASES_MARCO = {
     'La fête vient de passer en mode légendaire, merci !', '{pseudo}, tu offres un moment que personne n’oubliera.',
     'Un cadeau pareil mérite une ovation générale !', 'Merci {pseudo} ! La musique monte, les sourires aussi.',
     '{pseudo}, tu es le héros du Paradis Club ce soir.', 'Ce cadeau illumine la nuit entière, merci !',
-    'Marco s’incline devant tant de générosité, {pseudo}.', '{pseudo}, la piste entière danse pour toi !'
+    'Marco s’incline devant tant de générosité, {pseudo}.', '{pseudo}, la piste entière danse pour toi !',
+    'Cadeau reçu, cœur touché, porte presque ouverte.', 'T’es un amour, {pseudo}, merci pour le soutien.',
+    'Ça brille, ça scintille, merci pour ce cadeau.', 'Oh là là, générosité niveau VIP, merci beaucoup.'
   ],
   rappelLikes: [
     'Tapotez l’écran, les amis, les cœurs font danser Marco !',
@@ -694,7 +700,11 @@ export const PHRASES_MARCO = {
     'Vos tapotements sont la batterie de la soirée.', 'Allez les amis, montrez-moi cette pluie de cœurs !',
     'Chaque cœur compte, même le plus petit.', 'Tapotez comme si vous dansiez avec vos doigts !',
     'Le compteur de likes a faim, nourrissez-le de cœurs.', 'Un cœur, deux cœurs… Marco commence à bouger !',
-    'Merci pour vos likes, continuez à tapoter !'
+    'Merci pour vos likes, continuez à tapoter !',
+    'La famille, un petit like, ça coûte rien et ça aide.', 'Vous aimez l’ambiance ? Tapotez l’écran, allez.',
+    'On pousse les likes, la piste doit vibrer.', 'Allez, double tap, faites chauffer le compteur.',
+    'Les likes, c’est notre carburant ce soir, la famille.', 'Tapote, tapote, que tout le monde nous entende danser.',
+    'Merci pour les likes, continuez, on est chauds.'
   ],
   rappelAbonnes: [
     'Abonnez-vous pour retrouver Marco chaque soir de fête !', 'Un abonnement, et vous faites partie du club.',
@@ -704,7 +714,9 @@ export const PHRASES_MARCO = {
     'Marco compte sur vous pour la prochaine fête.', 'Abonnez-vous et revenez danser avec nous demain.',
     'La famille grandit, il ne manque plus que vous.', 'Un clic pour vous abonner, une soirée pour en profiter.',
     'Les nouveaux abonnés me rendent tout fier.', 'Rejoignez-nous, la piste est plus belle avec vous.',
-    'Abonnez-vous, Marco vous reconnaîtra la prochaine fois.', 'Votre abonnement fait briller l’enseigne du club.'
+    'Abonnez-vous, Marco vous reconnaîtra la prochaine fois.', 'Votre abonnement fait briller l’enseigne du club.',
+    'Nouveaux ici ? Abonnez-vous, la porte reste ouverte.', 'Si tu passes sans t’abonner, tu rates la prochaine soirée.',
+    'Abonnez-vous, comme ça vous revenez direct demain.', 'Un petit abonnement, et tu fais partie du club.'
   ],
   ambianceCalme: [
     'Alors, personne ne veut tenter sa chance ce soir ?', 'La file est calme, Marco s’ennuie un peu.',
@@ -717,7 +729,13 @@ export const PHRASES_MARCO = {
     'La soirée commence quand vous écrivez, les amis.', 'Je connais toutes les excuses, inventez-en une nouvelle.',
     'Un compliment, une blague, une danse : à vous !', 'Le silence ne passera pas ma porte, lui.',
     'Qui veut devenir la star de la prochaine minute ?', 'Je surveille la file, elle me surveille aussi.',
-    'Allez, un petit message et la fête repart.', 'Marco tapote du pied, ce n’est pas bon signe.'
+    'Allez, un petit message et la fête repart.', 'Marco tapote du pied, ce n’est pas bon signe.',
+    'C’est calme là, la piste s’ennuie sans vous.', 'Qui veut tenter sa chance ? La porte écoute.',
+    'Allez la famille, une bonne raison et vous entrez.', 'Marco s’ennuie, envoyez-moi vos meilleures idées.',
+    'Le DJ attend, il manque juste vos messages.', 'Silence dans le chat, même les néons baillent.',
+    'Une raison drôle, une raison folle, à vous.', 'Qui sera le prochain à passer la porte ?',
+    'La file est libre, profitez-en avant la foule.', 'Envoyez vos raisons, je suis en forme ce soir.',
+    'Pas de timides ici, le chat est fait pour ça.', 'Allez, réveillez la soirée, Marco veut rigoler.'
   ],
   retourRecale: [
     '{pseudo}, te revoilà ! Tu as une meilleure excuse ?', 'Ah, le retour de {pseudo} ! Marco écoute.',
@@ -729,7 +747,13 @@ export const PHRASES_MARCO = {
     'Je reconnais les courageux qui reviennent, {pseudo}.',
     'Alors {pseudo}, qu’est-ce qui a changé depuis tout à l’heure ?',
     'Tu reviens avec le sourire, c’est déjà mieux, {pseudo}.',
-    '{pseudo}, la revanche du recalé commence maintenant.', 'Marco aime les retours gagnants. À toi, {pseudo} !'
+    '{pseudo}, la revanche du recalé commence maintenant.', 'Marco aime les retours gagnants. À toi, {pseudo} !',
+    'Tiens, {pseudo}, de retour ! La porte se souvient de toi.', 'Te revoilà, champion, prêt pour un deuxième essai ?',
+    'Ah, un revenant ! Cette fois, surprends-moi.', 'Bienvenue de retour, la piste t’a manqué ou quoi ?',
+    'Tu reviens déjà ? Le Paradis te plaît, avoue.', 'Re-bonjour {pseudo}, on retente l’entrée ensemble ?',
+    'Voilà un visage connu, allez, montre tes progrès.', 'De retour dans la file, j’aime cette détermination.',
+    'Ça faisait longtemps, enfin, presque. Entre dans le jeu.', 'Tu n’as pas abandonné, respect, à toi de jouer.',
+    'Revoilà notre candidat, la porte tremble déjà.', 'Content de te revoir, {pseudo}, donne-moi du neuf.'
   ],
   habitue: [
     '{pseudo}, un habitué ! Marco reconnaît les siens.', 'Ah, {pseudo} ! La porte connaît ton sourire.',
@@ -739,7 +763,13 @@ export const PHRASES_MARCO = {
     'Ah, mon ami {pseudo} ! Toujours fidèle au poste.', '{pseudo}, le néon cligne quand tu arrives.',
     'Un habitué, ça se respecte. Bienvenue, {pseudo} !', 'Tu connais la maison, {pseudo}, fais comme chez toi.',
     '{pseudo}, Marco avait remarqué ton absence.', 'La famille du club est là, merci {pseudo}.',
-    '{pseudo}, ton sourire fait partie du décor maintenant.', 'Toujours un plaisir de te revoir, {pseudo} !'
+    '{pseudo}, ton sourire fait partie du décor maintenant.', 'Toujours un plaisir de te revoir, {pseudo} !',
+    'Un habitué de la maison, ça se reconnaît direct.', '{pseudo}, toi tu connais la porte par cœur.',
+    'La famille du club est là, soirée réussie d’avance.', 'Toi, c’est comme chez toi ici, mais je vérifie quand même.',
+    'Notre habitué préféré, toujours au rendez-vous.', 'T’es de la maison, champion, fais comme chez toi.',
+    'Les fidèles du Paradis, vous êtes les meilleurs.', 'Toi je te connais, pas besoin de long discours.',
+    'Habitué détecté, sourire garanti à l’entrée.', 'La team des fidèles, merci d’être là chaque soir.',
+    '{pseudo}, ton nom est gravé près de la porte.', 'Un pilier du club, respect, entre dans l’ambiance.'
   ],
   meme: [
     'Je t’ai entendu, et Marco approuve le délire !', 'Ce mème vient de faire danser mon badge.',
@@ -808,28 +838,56 @@ export function phraseMarco(categorie, pseudo) {
     ? Array.from(pseudo.trim()).slice(0, 24).join('') : 'l’ami';
   return phrase.split('{pseudo}').join(nom);
 }
-// Repli générique varié si un verdict local arrive sans réplique exploitable.
+// Répliques génériques par décision : repli si un verdict arrive sans
+// réplique exploitable, et banque tirée 1 verdict local sur 3 (v27 : les
+// 12 acceptations, 12 recalages et 12 demandes de preuve validées par
+// Mehdi le 20 déc. y sont ajoutées ; {pseudo} est substitué dans
+// habillerVerdict, jamais sur un cas sécurité/délicat/masqué).
 const REPLIQUES_SECOURS = {
   oui: [
     'Ça me plaît, entre et profite de la soirée !', 'Marco approuve : la piste t’attend, file !',
     'Bienvenue au Paradis Club, l’ami !', 'Entrée accordée, garde ce beau sourire.',
     'Tu passes le contrôle de Marco. Bonne fête !', 'La porte s’ouvre, la musique t’appelle.',
-    'Validé ! Va montrer ton meilleur pas de danse.', 'Entre, et fais honneur au néon ce soir.'
+    'Validé ! Va montrer ton meilleur pas de danse.', 'Entre, et fais honneur au néon ce soir.',
+    'Allez {pseudo}, la porte s’ouvre, fais pas le timide !', 'Toi, tu rentres. Le sourire, ça compte double ici.',
+    'Validé ! Passe devant, mais garde tes chaussures propres.', 'C’est oui, champion. La piste t’attend, mets l’ambiance.',
+    'Entre, {pseudo}, t’as l’énergie qu’il faut ce soir.', 'Feu vert ! Tu peux danser, mais pas renverser les verres.',
+    'Accepté ! Un petit pas à gauche, et bienvenue au Paradis.', 'Ah, voilà une bonne raison, ça mérite l’entrée.',
+    'Toi je te sens bien, allez, file à l’intérieur.', 'C’est gagné, {pseudo} ! Ce soir, tu fais partie du club.',
+    'Porte ouverte, musique lancée, à toi de jouer.', 'Oui, oui, oui ! Entre avant que je change d’avis.'
   ],
   non: [
     'Pas ce soir, l’ami. Reviens avec le sourire.', 'Marco dit non, mais sans rancune.',
     'La porte reste fermée pour cette fois.', 'Demi-tour tranquillement, et prends soin de toi.',
     'Ce soir, ce sera le trottoir. Bonne nuit !', 'Recalé, mais la prochaine fois peut-être.',
-    'Non ferme, l’ami. Reviens plus tard, en paix.', 'Je protège l’ambiance, et ma réponse est non.'
+    'Non ferme, l’ami. Reviens plus tard, en paix.', 'Je protège l’ambiance, et ma réponse est non.',
+    'Pas ce soir, {pseudo}, ta raison est encore en pyjama.', 'Hmm, non. Reviens avec une idée qui pétille un peu plus.',
+    'La porte reste fermée, mais le sourire, tu peux le garder.', 'Ça, c’est pas une raison, c’est un petit échauffement.',
+    'Refusé avec amour, champion. Travaille ton entrée.', 'Non, mais t’es pas loin. Encore un effort de créativité.',
+    'Ce soir, c’est canapé pour toi, {pseudo}. On retente demain ?', 'Ta demande a glissé sur la piste, elle est tombée.',
+    'Je te recale, mais sans rancune, la file avance.', 'Il manque le petit truc, tu sais, l’étincelle.',
+    'Non merci, garde cette raison pour la prochaine soirée.', 'Refusé ! Mais ton courage, lui, il est accepté.'
   ],
   preuve: [
     'Hmm, Marco hésite. Donne-moi un vrai argument.', 'Je demande à voir, l’ami. Convaincs-moi.',
     'Ça se discute… prouve-moi que tu mérites d’entrer.', 'Mon sourcil se lève : à toi de me convaincre.',
     'Pas encore convaincu. Un dernier argument ?', 'La porte réfléchit, parle-moi franchement.',
-    'Tu as une chance de me faire changer d’avis.', 'Marco écoute, mais il lui faut du concret.'
+    'Tu as une chance de me faire changer d’avis.', 'Marco écoute, mais il lui faut du concret.',
+    'Prouve-le moi, {pseudo}, un détail qui claque.', 'Attends, j’ai besoin d’une preuve, pas d’un roman.',
+    'Tu dis ça, mais moi je veux du concret.', 'Montre-moi que t’es prêt, en une phrase.',
+    'Une preuve, vite, la file s’impatiente derrière toi.', 'D’accord, mais qu’est-ce qui te rend spécial ce soir ?',
+    'Convaincs-moi, champion, je suis tout ouïe.', 'Pas si vite ! Donne-moi une raison en or.',
+    'Et pourquoi toi plutôt qu’un autre, hein ?', 'Une petite preuve, et peut-être que la porte bouge.',
+    'Je te crois presque, il me manque juste le final.', 'Allez, sors ton meilleur argument, je t’écoute.'
   ]
 };
 const CHOIX_GAG = [0, 1]; // alternance gag/intention, liste constante (sac stable)
+const CHOIX_GENERIQUE = [0, 1, 2]; // v27 : 1 verdict local sur 3 tire la banque générique
+// Intentions où une phrase générique d'acceptation/recalage/preuve reste
+// juste ; jamais danger/insulte/bagarre/mineur/détresse/triste (sécurité
+// et délicat gardent leurs répliques dédiées, inchangées).
+const INTENTIONS_GENERIQUES = ['fete', 'poli', 'flatte', 'calme', 'tenue', 'ivre',
+  'refusjeu', 'dj', 'titre', 'argent', 'fauche', 'animal', 'bizarre'];
 // Tournures d'extrait stables (listes constantes : l'anti-répétition par sac
 // fonctionne d'un appel à l'autre, contrairement à des tableaux recréés).
 const TOURNURES_EXTRAIT = {
@@ -856,7 +914,16 @@ export function extraitPropre(message) {
   return (espace > 20 ? coupe.slice(0, espace) : coupe).trim() + '…';
 }
 const INTENTIONS_SANS_EXTRAIT = ['danger', 'insulte', 'mineur', 'detresse', 'bagarre', 'haine'];
-export function habillerVerdict(message, v, reponse) {
+export function habillerVerdict(message, v, reponse, pseudo) {
+  // {pseudo} des banques génériques : pseudo déjà assaini par l'appelant
+  // (nomSur), re-vérifié ici ; sans pseudo sûr, « l'ami » prend sa place.
+  const nom = typeof pseudo === 'string' && pseudo.trim() && !contenuHaineux(pseudo)
+    ? Array.from(pseudo.trim()).slice(0, 24).join('') : 'l’ami';
+  const substituer = x => {
+    if (typeof x.replique === 'string') x.replique = x.replique.split('{pseudo}').join(nom);
+    if (typeof x.question === 'string') x.question = x.question.split('{pseudo}').join(nom);
+    return x;
+  };
   if (contenuHaineux(message)) return verdictHaine(); // quel que soit le verdict reçu
   if (contenuDiffamatoire(message)) return verdictSecurite(message); // idem diffamation
   // Dernière ceinture : insulte/danger/bagarre détectés localement ne peuvent
@@ -884,20 +951,30 @@ export function habillerVerdict(message, v, reponse) {
     const questions = I[v.intention]?.q?.length ? I[v.intention].q : I.bizarre.q;
     v.question = auHasard(questions, (v.intention || 'bizarre') + 'q');
   }
-  if (v.source !== 'local') return v;
-  if (!reponse) {
+  if (v.source !== 'local') return substituer(v);
+  // v27 : 1 verdict local sur 3 (sac sans remise) tire la banque générique
+  // de la décision (acceptations/recalages/preuves validées), hors cas
+  // sécurité/délicat/masqué et hors réponse à une preuve.
+  let generique = false;
+  if (!reponse && !v.securite && !v.delicat && !v.masque &&
+      INTENTIONS_GENERIQUES.includes(v.intention) &&
+      auHasard(CHOIX_GENERIQUE, 'generique:' + v.d) === 0) {
+    v.replique = auHasard(REPLIQUES_SECOURS[v.d], 'secours:' + v.d);
+    generique = true;
+  }
+  if (!reponse && !generique) {
     // Alternance gag / intention (sac de 2) : le vivier réel est la somme des
     // deux banques, Marco ne répète pas les mêmes 6 phrases de gag en boucle.
     const l = REPLIQUES_GAG[v.gag]?.[v.d];
     if (l && auHasard(CHOIX_GAG, 'gagChoix:' + v.gag + ':' + v.d) === 0)
       v.replique = auHasard(l, 'gag:' + v.gag + ':' + v.d);
   }
-  if (v.securite || v.delicat || v.masque || INTENTIONS_SANS_EXTRAIT.includes(v.intention) || masqueRapide(message)) return v;
+  if (v.securite || v.delicat || v.masque || INTENTIONS_SANS_EXTRAIT.includes(v.intention) || masqueRapide(message)) return substituer(v);
   const ex = extraitPropre(message);
-  if (ex.length < 3) return v;
+  if (ex.length < 3) return substituer(v);
   const tournure = auHasard(TOURNURES_EXTRAIT[v.d] || TOURNURES_EXTRAIT.preuve, 'extrait:' + v.d);
   v.replique = tournure(ex, v.replique);
-  return v;
+  return substituer(v);
 }
 
 /* ---------- Vecteurs de mots (sens) ---------- */

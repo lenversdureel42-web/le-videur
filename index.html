@@ -40,7 +40,7 @@ canvas{width:100%;height:100%;display:block}
 #haut{top:calc(var(--sat) + var(--hd)*0.005);left:82.5cqw;right:1.5cqw;height:calc(var(--hd)*0.025);z-index:5;opacity:1}
 #titre{height:100%;display:flex;align-items:center;justify-content:center;background:#120830ee;border:1.5px solid #ffd23f;box-shadow:0 2px 10px #000a;border-radius:calc(var(--hd)*0.03);color:#ffd23f;font-weight:800;font-size:min(2.35cqw,calc(var(--hd)*0.013));line-height:1;letter-spacing:.06cqw;pointer-events:auto;user-select:none;white-space:nowrap}
 #roue{position:absolute;z-index:7;left:64cqw;right:2.5cqw;bottom:max(12cqh,calc(var(--sab) + var(--hd)*0.10));height:calc(var(--hd)*0.0315);border-radius:2.2cqw;border:2px solid #6fe8ff88;background:linear-gradient(180deg,#1b2a6b,#10173f);color:#fff;font-weight:900;font-size:min(3.15cqw,calc(var(--hd)*0.016));line-height:1;white-space:nowrap;overflow:hidden;box-shadow:0 0 10px #1fe0ff38}
-#enseigne{left:0;right:0;top:calc(var(--sat) + var(--hd)*0.0755);height:calc(var(--hd)*0.0335);z-index:2;display:flex;align-items:center;justify-content:center;gap:2.2cqw;white-space:nowrap;pointer-events:none;font-weight:900;font-size:min(6.2cqw,calc(var(--hd)*0.03));line-height:1;letter-spacing:.28cqw;color:#ff4fd8;text-shadow:0 0 6px #ff2d95,0 0 18px #ff2d95cc,0 0 34px #ff2d9588,0 2px 3px #000}
+#enseigne{left:0;right:0;top:calc(var(--sat) + var(--hd)*0.0825);height:calc(var(--hd)*0.0335);z-index:2;display:flex;align-items:center;justify-content:center;gap:2.2cqw;white-space:nowrap;pointer-events:none;font-weight:900;font-size:min(6.2cqw,calc(var(--hd)*0.03));line-height:1;letter-spacing:.28cqw;color:#ff4fd8;text-shadow:0 0 6px #ff2d95,0 0 18px #ff2d95cc,0 0 34px #ff2d9588,0 2px 3px #000}
 #enseigne .club{font-family:'Snell Roundhand','Brush Script MT',cursive;font-weight:700;letter-spacing:0;color:#ffd76a;font-size:1.18em;text-shadow:0 0 6px #ffb300,0 0 18px #ffb300cc,0 0 32px #ff8a0088,0 2px 3px #000}
 #enseigne .couronne{color:#ffd76a;font-size:.82em;letter-spacing:0;text-shadow:0 0 8px #ffb300,0 0 20px #ffb300aa,0 2px 3px #000}
 #compteurs{left:2cqw;right:18.5cqw;top:calc(var(--sat) + var(--hd)*0.0045);height:calc(var(--hd)*0.0425);display:grid;grid-template-columns:1.2fr 1.2fr .9fr .9fr;gap:1.2cqw;z-index:4}
@@ -50,9 +50,9 @@ canvas{width:100%;height:100%;display:block}
 /* Classement (alterné entrées/cadeaux) à droite ; panneau CADEAUX permanent
    en bas à droite, jamais masqué par un réglage ni par l'alternance. */
 #vip{left:2cqw;right:48cqw;top:calc(var(--oy) + var(--hd)*0.213);height:calc(var(--hd)*0.069)}
-#menu{left:54cqw;right:2cqw;top:calc(var(--oy) + var(--hd)*0.1115);display:flex;flex-direction:column;gap:calc(var(--hd)*0.002);background:linear-gradient(160deg,#1b1046d9,#2a0a3dd9);backdrop-filter:blur(4px);border:2px solid #ffd23f;border-radius:3cqw;padding:calc(var(--hd)*0.0035) 1.4cqw;box-shadow:0 0 22px #ffb30066,0 8px 24px #000a;z-index:3}
+#menu{left:54cqw;right:2cqw;top:calc(var(--oy) + var(--hd)*0.118);display:flex;flex-direction:column;gap:calc(var(--hd)*0.002);background:linear-gradient(160deg,#1b1046d9,#2a0a3dd9);backdrop-filter:blur(4px);border:2px solid #ffd23f;border-radius:3cqw;padding:calc(var(--hd)*0.0035) 1.4cqw;box-shadow:0 0 22px #ffb30066,0 8px 24px #000a;z-index:3}
 #menu .menuTitre{text-align:center;color:#ffd76a;font-weight:900;font-size:min(3.4cqw,calc(var(--hd)*0.0195));line-height:1.05;letter-spacing:.12cqw;text-shadow:0 0 10px #ffb30099,0 2px 2px #000;white-space:nowrap}
-#menu div{overflow:visible;font-size:min(2.45cqw,calc(var(--hd)*0.0138));background:#120830d9;border:1px solid #ffffff2e;border-radius:2.2cqw;text-align:center;font-weight:700;line-height:1.1;padding:calc(var(--hd)*0.0014) .8cqw;overflow-wrap:break-word}
+#menu div{overflow:visible;font-size:min(2.55cqw,calc(var(--hd)*0.0142));background:#120830d9;border:1px solid #ffffff2e;border-radius:2.2cqw;text-align:center;font-weight:700;line-height:1.1;padding:calc(var(--hd)*0.0014) .8cqw;overflow-wrap:break-word}
 #menu b{color:#ffd23f;font-weight:900;white-space:normal}
 #menu div:nth-child(2) b{color:#ff6fb5}
 #menu div:nth-child(3) b{color:#6fe8ff}
@@ -66,7 +66,7 @@ canvas{width:100%;height:100%;display:block}
 #vip.dons .titre{background:#6fe8ff}
 #vip b{color:#ffd23f;font-size:min(3cqw,calc(var(--hd)*0.0172));line-height:1.08;font-variant-numeric:tabular-nums}
 #vip u{grid-column:1/-1;text-decoration:none;text-align:center;min-width:0;overflow-wrap:anywhere;font-weight:800;font-size:min(2.4cqw,calc(var(--hd)*0.014));line-height:1.08}
-#likes{left:2cqw;right:2cqw;top:calc(var(--sat) + var(--hd)*0.0495);height:calc(var(--hd)*0.025);background:#0d0724dc;border:2px solid #ff6fb5;border-radius:calc(var(--hd)*0.03);overflow:hidden;display:block;font-size:min(3.35cqw,calc(var(--hd)*0.0168));z-index:4;font-weight:900;text-align:center;line-height:calc(calc(var(--hd)*0.025) - 4px)}
+#likes{left:2cqw;right:2cqw;top:calc(var(--sat) + var(--hd)*0.0485);height:calc(var(--hd)*0.032);background:#0d0724dc;border:2px solid #ff6fb5;border-radius:calc(var(--hd)*0.03);overflow:hidden;display:block;font-size:min(3.9cqw,calc(var(--hd)*0.020));z-index:4;font-weight:900;text-align:center;line-height:calc(calc(var(--hd)*0.032) - 4px)}
 #likes::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#ffffff66 calc(10% - 2px) 10%);pointer-events:none}
 #likes>span{display:inline-flex;align-items:center;gap:.45em;position:relative;z-index:1;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 #likes .coeur{font-size:.85em;line-height:1;display:inline-block;width:1.25em;text-align:center;margin-right:.08em}
@@ -76,6 +76,17 @@ canvas{width:100%;height:100%;display:block}
 @keyframes coeur{40%{transform:scale(1.12)}}
 @keyframes palierFlash{0%,100%{box-shadow:0 0 0 #ff2d95}40%{box-shadow:0 0 30px #ff2d95}}
 #likes i{position:absolute;inset:0;width:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,#ff2d95,#ff7a59,#ffd23f);transition:transform .35s}
+/* v29 : gros compteur de file + entrées gratuites, sur le tapis à gauche,
+   au-dessus du rappel, sans couvrir Marco ni la file (pieds au-dessus). */
+#fileInfo{left:2cqw;right:44cqw;bottom:calc(max(12cqh,calc(var(--sab) + var(--hd)*0.10)) + var(--hd)*0.067);height:calc(var(--hd)*0.060);display:flex;align-items:center;gap:2cqw;background:linear-gradient(120deg,#1b1046e8,#3d0a5ee8);border:2px solid #ffd23f;border-radius:3cqw;padding:calc(var(--hd)*0.003) 2.2cqw;box-shadow:0 0 22px #ffb30055,0 8px 24px #000a;z-index:4;overflow:hidden}
+#fileInfo .fileNombre{display:flex;flex-direction:column;align-items:center;line-height:1;flex:0 0 auto}
+#fileInfo .fileNombre b{font-size:min(5.8cqw,calc(var(--hd)*0.030));font-weight:900;color:#ffd23f;font-variant-numeric:tabular-nums;text-shadow:0 0 12px #ffb30088,0 2px 2px #000}
+#fileInfo .fileNombre span{font-size:min(2.5cqw,calc(var(--hd)*0.0135));font-weight:900;letter-spacing:.05cqw;white-space:nowrap}
+#fileInfo .fileDetails{display:flex;flex-direction:column;justify-content:center;gap:calc(var(--hd)*0.0035);min-width:0;line-height:1.12}
+#fileControle{font-size:min(2.95cqw,calc(var(--hd)*0.016));font-weight:900;color:#6fe8ff;white-space:nowrap;text-shadow:0 1px 3px #000}
+#fileControle.actif{color:#3ddc84}
+#entreesGratuites{font-size:min(2.35cqw,calc(var(--hd)*0.0132));font-weight:800;color:#ffd76a;white-space:nowrap;text-shadow:0 1px 3px #000}
+#entreesGratuites.epuise{color:#ff8fc7}
 #aide{position:absolute;left:2.5cqw;right:39cqw;bottom:max(12cqh,calc(var(--sab) + var(--hd)*0.10));height:calc(var(--hd)*0.0315);display:flex;z-index:3}
 #comment{flex:1;min-width:0;min-height:0;border:2px solid #ff6fb5aa;border-radius:2.2cqw;padding:0 1.6cqw;background:linear-gradient(90deg,#7c1d9e,#b3127f);color:#fff;font-weight:900;font-size:min(3.45cqw,calc(var(--hd)*0.0175));line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 0 10px #ff2d9570}
 #rappel{left:6cqw;right:6cqw;bottom:calc(max(12cqh,calc(var(--sab) + var(--hd)*0.10)) + var(--hd)*0.0375);height:calc(var(--hd)*0.0235);background:#0d0724cc;border:1px solid #6fe8ff66;border-radius:calc(var(--hd)*0.03);display:flex;align-items:center;justify-content:center;text-align:center;color:#c9f6ff;font-weight:800;font-size:min(3.55cqw,calc(var(--hd)*0.018));line-height:1.12;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 8px #000c;z-index:3}
@@ -113,16 +124,16 @@ canvas{width:100%;height:100%;display:block}
 #paliers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6cqw}
 #paliers div{min-width:0;border:1px solid #ffd23f;background:#2a1248;border-radius:2cqw;display:flex;flex-direction:column;align-items:center;text-align:center;gap:calc(var(--hd)*0.001);padding:calc(var(--hd)*0.0035) 1.2cqw;font-size:min(3.1cqw,calc(var(--hd)*0.0162));font-weight:700;line-height:1.12;overflow-wrap:break-word}
 #paliers b{color:#ffd23f;font-size:min(3.2cqw,calc(var(--hd)*0.0168))}
-#enfile{left:2cqw;right:48cqw;top:calc(var(--oy) + var(--hd)*0.213);min-height:calc(var(--hd)*0.069);display:none;align-items:center;justify-content:center;text-align:center;background:#0d0724d9;border:2px solid #7c4dff;border-radius:2.5cqw;padding:calc(var(--hd)*0.005) 2.4cqw;font-weight:800;font-size:min(2.65cqw,calc(var(--hd)*0.0152));line-height:1.18;overflow-wrap:anywhere;z-index:6}
+#enfile{left:2cqw;right:48cqw;top:calc(var(--oy) + var(--hd)*0.213);min-height:calc(var(--hd)*0.069);max-height:calc(var(--hd)*0.070);overflow:hidden;display:none;align-items:center;justify-content:center;text-align:center;background:#0d0724d9;border:2px solid #7c4dff;border-radius:2.5cqw;padding:calc(var(--hd)*0.005) 2.4cqw;font-weight:800;font-size:min(2.45cqw,calc(var(--hd)*0.014));line-height:1.14;overflow-wrap:anywhere;z-index:6}
 #cadre:has(#enfile.visible) #vip{visibility:hidden}
 #enfile.visible{display:flex}
 #cadre.regles-ouvertes #attente,#cadre.regles-ouvertes #enfile{visibility:hidden}
-#tampon{left:14cqw;right:36cqw;top:calc(var(--oy) + var(--hd)*0.358);height:calc(var(--hd)*0.038);display:none;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:min(4.7cqw,calc(var(--hd)*0.0235));line-height:1;z-index:6;white-space:nowrap;overflow:visible}
-#tampon span{display:inline-block;max-width:100%;border:.6cqw solid;border-radius:1.8cqw;padding:calc(var(--hd)*0.0018) 2cqw;transform:rotate(-5deg);background:#0b0520f2;box-shadow:0 0 20px currentColor;animation:frappe .3s ease-out;overflow:hidden;text-overflow:ellipsis}
-#banniere{left:10cqw;right:34cqw;top:calc(var(--oy) + var(--hd)*0.398);height:calc(var(--hd)*0.026);display:none;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:min(3.3cqw,calc(var(--hd)*0.017));line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:6;animation:pop .3s ease-out;text-shadow:0 0 6px #12062a,0 0 14px #12062a,2px 2px 0 #12062a,-2px 2px 0 #12062a}
+#tampon{left:16cqw;right:16cqw;top:calc(var(--oy) + var(--hd)*0.352);height:calc(var(--hd)*0.054);display:none;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:min(7cqw,calc(var(--hd)*0.036));line-height:1;z-index:6;white-space:nowrap;overflow:visible}
+#tampon span{display:inline-block;border:.85cqw solid;border-radius:2.2cqw;padding:calc(var(--hd)*0.004) 3.2cqw;transform:rotate(-5deg);background:#0b0520f5;box-shadow:0 0 30px currentColor,0 8px 24px #000a;animation:frappe .3s ease-out;overflow:visible;letter-spacing:.04cqw}
+#banniere{left:8cqw;right:32cqw;top:calc(var(--oy) + var(--hd)*0.410);height:calc(var(--hd)*0.026);display:none;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:min(3.3cqw,calc(var(--hd)*0.017));line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:6;animation:pop .3s ease-out;text-shadow:0 0 6px #12062a,0 0 14px #12062a,2px 2px 0 #12062a,-2px 2px 0 #12062a}
 #cadre.regles-ouvertes #banniere{visibility:hidden}
-#carte,#consigne{left:2cqw;right:48cqw;top:calc(var(--oy) + var(--hd)*0.1115);min-height:calc(var(--hd)*0.078);background:#150b33cf;border:2px solid #7c4dffcc;border-radius:2.4cqw;backdrop-filter:blur(4px);box-shadow:0 6px 22px #0009}
-#carte{max-height:calc(var(--hd)*0.106);padding:calc(var(--hd)*0.005) 2.2cqw;display:none;overflow:hidden;animation:monte .3s;z-index:5}
+#carte,#consigne{left:2cqw;right:48cqw;top:calc(var(--oy) + var(--hd)*0.118);min-height:calc(var(--hd)*0.078);background:#150b33cf;border:2px solid #7c4dffcc;border-radius:2.4cqw;backdrop-filter:blur(4px);box-shadow:0 6px 22px #0009}
+#carte{max-height:calc(var(--hd)*0.092);padding:calc(var(--hd)*0.005) 2.2cqw;display:none;overflow:hidden;animation:monte .3s;z-index:5}
 #carte b{display:block;color:#ffd23f;font-size:min(3.35cqw,calc(var(--hd)*0.0195));letter-spacing:-.01em;line-height:1.1;overflow-wrap:anywhere;unicode-bidi:isolate}
 #carte p{font-size:3.45cqw;font-weight:600;line-height:1.14;overflow-wrap:anywhere;unicode-bidi:plaintext;white-space:pre-wrap;word-spacing:.06em}
 #carte.oui{border-color:#3ddc84}#carte.non{border-color:#ff3355}#carte.preuve{border-color:#ffd23f}
@@ -140,7 +151,7 @@ canvas{width:100%;height:100%;display:block}
 #etatP{position:absolute;left:2cqw;bottom:calc(var(--sab) + var(--hd)*0.01);z-index:5;width:2.4cqw;height:2.4cqw;border-radius:50%;background:#666}
 #etatP.ok{background:#3ddc84}#etatP.att{background:#ffb300}
 #accueil{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:calc(var(--hd)*0.016);padding:0 6cqw max(17cqh,calc(var(--sab) + var(--hd)*0.16));background:linear-gradient(transparent 34%,#05020fd9 52%,#05020ff5 68%);text-align:center}
-#cadre:has(#accueil) #enseigne,#cadre:has(#accueil) #consigne,#cadre:has(#accueil) #carte,#cadre:has(#accueil) #attente,#cadre:has(#accueil) #enfile,#cadre:has(#accueil) #menu,#cadre:has(#accueil) #compteurs,#cadre:has(#accueil) #aide,#cadre:has(#accueil) #vip,#cadre:has(#accueil) #abonnes,#cadre:has(#accueil) #rappel,#cadre:has(#accueil) #likes,#cadre:has(#accueil) #haut{visibility:hidden}
+#cadre:has(#accueil) #enseigne,#cadre:has(#accueil) #consigne,#cadre:has(#accueil) #carte,#cadre:has(#accueil) #attente,#cadre:has(#accueil) #enfile,#cadre:has(#accueil) #menu,#cadre:has(#accueil) #compteurs,#cadre:has(#accueil) #aide,#cadre:has(#accueil) #vip,#cadre:has(#accueil) #abonnes,#cadre:has(#accueil) #rappel,#cadre:has(#accueil) #likes,#cadre:has(#accueil) #haut,#cadre:has(#accueil) #fileInfo{visibility:hidden}
 #accueil h1{font-size:11cqw;text-shadow:0 0 18px #ff2d95}
 #accueil p{font-size:4.4cqw;color:#eef;text-shadow:0 2px 8px #000,0 0 18px #000}
 #avertissement{font-size:3.8cqw;color:#ffd23f;font-weight:700}
@@ -182,7 +193,8 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
 #abonnes{left:2vw;right:48vw;top:28.5vh;min-height:6.4vh}
 #cadeau{left:2vw;right:48vw;top:28.5vh;min-height:6.4vh}
 #bulle{left:55vw;right:2vw;top:28.2vh;height:5.4vh}
-#tampon{left:14vw;right:36vw;top:35.8vh;height:3.8vh}
+#tampon{left:16vw;right:16vw;top:35.2vh;height:5.4vh}
+#fileInfo{left:2vw;right:44vw;bottom:18.7vh;height:6vh}
 #banniere{left:10vw;right:34vw;top:39.8vh;height:2.6vh}
 #reactionMeme{left:14vw;right:30vw;top:43.6vh;height:5vh}
 #aide{left:2.5vw;right:39vw;bottom:12vh;height:2.6vh}#roue,#sortieSpectateur{left:64vw;right:2.5vw;bottom:12vh;height:2.6vh}
@@ -198,7 +210,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
 <div id="cadre">
   <canvas id="scene"></canvas>
   <div id="flash"></div>
-  <div class="calque" id="haut"><div id="titre">version 26</div></div>
+  <div class="calque" id="haut"><div id="titre">version 29</div></div>
   <button id="roue" aria-label="Réglages">⚙ RÉGLAGES</button>
   <button id="sortieSpectateur" aria-label="Quitter le mode spectateur et ouvrir les réglages">⚙ RÉGLAGES</button>
   <div class="calque" id="enseigne" aria-label="Le Paradis Club"><span class="couronne">♛</span>PARADIS<span class="club">Club</span></div>
@@ -208,13 +220,14 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
     <div style="border-color:#ffb300"><b id="nBenne" style="color:#ffc533">0</b><span>BENNE</span></div>
     <div style="border-color:#7c4dff"><b id="nFile" style="color:#c2a8ff">0</b><span>FILE</span></div>
   </div>
-  <div class="calque" id="menu" aria-label="Cadeaux"><div class="menuTitre">🎁 CADEAUX</div><div>🌹 Petit cadeau · <b>Prioritaire</b></div><div>🎁 Cadeau moyen · <b>Entrée VIP + danse</b></div><div>👑 Gros cadeau · <b>Toute la file entre</b></div><div>🎭 Mèmes du chat · <b>Marco danse</b></div></div>
+  <div class="calque" id="menu" aria-label="Cadeaux"><div class="menuTitre">🎁 CADEAUX</div><div>🌹 Rose = <b>PRIORITÉ dans la file</b></div><div>🍩 Donut · <b>Entrée VIP + danse</b></div><div>👑 Gros cadeau · <b>Toute la file entre</b></div><div>🎭 Mèmes du chat · <b>Marco danse</b></div></div>
   <div class="calque" id="cadeau"></div>
   <div class="calque" id="vip"></div>
   <div class="calque" id="reactionMeme"></div>
-  <div class="calque" id="likes"><i></i><span><b class="coeur">❤️</b><span id="likesTexte">0 / 1000 → FÊTE</span></span></div>
+  <div class="calque" id="likes"><i></i><span><b class="coeur">❤️</b><span id="likesTexte">🎯 OBJECTIF 0 / 1000 → FÊTE 🎉</span></span></div>
   <div id="aide"><button id="comment" aria-expanded="false">❓ COMMENT JOUER ?</button></div>
   <div class="calque" id="rappel">💬 Dis à Marco pourquoi tu dois rentrer !</div>
+  <div class="calque" id="fileInfo" aria-live="polite"><div class="fileNombre"><b id="fileAttenteN">0</b><span>⏳ EN ATTENTE</span></div><div class="fileDetails"><div id="fileControle">🎯 0 AU CONTRÔLE</div><div id="entreesGratuites">🎟️ Entrées gratuites : 5/5</div></div></div>
   <section id="regles" aria-label="Règles du jeu">
     <header><span>COMMENT JOUER ?</span><button id="fermerRegles">✕ Fermer</button></header>
     <ol>
@@ -222,10 +235,11 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
       <li>Marco décide : entré, recalé ou preuve.</li>
       <li>Preuve demandée ? Réponds à sa question.</li>
       <li>Les cadeaux donnent des avantages.</li>
+      <li>🎟️ Entrées gratuites limitées : elles se rechargent lentement, le jeu reste gratuit.</li>
     </ol>
     <div id="paliers">
-      <div><b>🌹 1 à 9 pièces</b>Petit cadeau = Prioritaire</div>
-      <div><b>🎁 10 à 99 pièces</b>Cadeau moyen = Entrée VIP + danse</div>
+      <div><b>🌹 Rose · 1 à 9 pièces</b>Rose = PRIORITÉ dans la file</div>
+      <div><b>🍩 Donut · 10 à 99 pièces</b>Donut = Entrée VIP + danse</div>
       <div><b>👑 100 pièces et +</b>Gros cadeau = Toute la file entre</div>
     </div>
   </section>
@@ -245,7 +259,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
     <button class="cmd fort" id="lancer" disabled>Chargement…</button>
   </div>
   <div id="panneau">
-    <div id="entetePanneau"><div class="etat" style="color:#ffd76a;font-weight:900;font-size:15px">Le Videur — version 26</div><div id="etatConnexion">Connexion TikTok : non connecté</div><div class="etat" id="etatDemarrage"></div></div>
+    <div id="entetePanneau"><div class="etat" style="color:#ffd76a;font-weight:900;font-size:15px">Le Videur — version 29</div><div id="etatConnexion">Connexion TikTok : non connecté</div><div class="etat" id="etatDemarrage"></div></div>
     <div class="grille">
       <button class="cmd" data-a="pause" id="bPause">⏸ Pause</button>
       <button class="cmd" data-a="passer">⏭ Passer</button>
@@ -260,6 +274,9 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
       <div class="grille" style="margin-top:8px">
         <button class="cmd fort" data-a="envoyer">Envoyer</button>
         <button class="cmd" data-a="foule">8 spectateurs</button>
+        <button class="cmd" data-a="filePleine">⏳ File pleine (14)</button>
+        <button class="cmd" data-a="prioriteRose">🌹 Priorité rose (dernier)</button>
+        <button class="cmd" data-a="feteLikes">🎉 Fête likes (palier)</button>
         <button class="cmd" data-a="auto" id="bAuto">Spectateurs en continu</button>
         <button class="cmd" data-a="don1">🌹 Petit cadeau</button>
         <button class="cmd" data-a="don2">🎁 Cadeau moyen</button>
@@ -353,6 +370,6 @@ setTimeout(function () {
   if (roue && panneau) roue.onclick = function () { panneau.classList.toggle('ouvert'); };
 }, 10000);
 </script>
-<script type="module" src="jeu.js?v=26"></script>
+<script type="module" src="jeu.js?v=29"></script>
 </body>
 </html>

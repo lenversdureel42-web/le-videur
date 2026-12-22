@@ -1,7 +1,7 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
-const VERSION_JEU = 26; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
-import { creerScene } from './scene.js?v=15';
-import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=14';
+const VERSION_JEU = 29; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
+import { creerScene } from './scene.js?v=17';
+import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=15';
 import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=16';
 
 const $ = id => document.getElementById(id);
@@ -129,7 +129,7 @@ function sceneDegradee() {
     parler: rien, accepter: () => delai(.4), refuser: () => delai(.4), jeter: () => delai(.4),
     demanderPreuve: () => delai(.4), gag: () => delai(.4), tic: () => delai(.3),
     emote: () => delai(.2), feteGenerale: rien, pluie: rien, marquer: rien,
-    effetCadeau: rien, zoom: rien, portes: rien, annuler: rien, danserAvec: rien,
+    effetCadeau: rien, zoom: rien, portes: rien, annuler: rien, danserAvec: rien, marquerFile: rien, applaudir: rien,
     infos: () => ({ appels: 0, triangles: 0 }),
   };
 }
@@ -327,8 +327,8 @@ function affichageLikes(likes, palier = 1000) {
   const dans = plein ? palier : total % palier;
   const objectif = plein ? total + palier : (Math.floor(total / palier) + 1) * palier;
   return { dans, objectif, plein, largeur: dans / palier * 100,
-    texte: plein ? `❤️ ${palier} / ${palier} → FÊTE ! Prochain objectif : ${objectif}`
-                 : `❤️ ${dans} / ${palier} → FÊTE` };
+    texte: plein ? `🎉 FÊTE ! ${palier} / ${palier} · prochain objectif : ${objectif}`
+                 : `🎯 OBJECTIF ${dans} / ${palier} → FÊTE 🎉` };
 }
 // Série de cadeaux TikTok : compteur cumulé seulement si type 1 ET groupId
 // présent ; sinon chaque envoi compte pour lui-même. Éviction FIFO unitaire.
@@ -819,7 +819,7 @@ function majAttente() {
   const preuves = [...enPreuve.values()];
   const lignes = preuves.slice(0, 3).map(v => el('div', '', `🤨 @${court(nomSur(v.nom), 12)}, réponds dans le chat : « ${contenuHaineux(v.question) ? 'pourquoi tu veux entrer ?' : v.question} »`));
   if (preuves.length > 3) lignes.push(el('div', '', `… et ${preuves.length - 3} autre(s) preuve(s) en attente`));
-  $('nFile').textContent = file.length;
+  $('nFile').textContent = file.length; majFileInfo();
   $('cadre').classList?.toggle('preuves-actives', preuves.length > 0);
   $('attente').replaceChildren(...lignes);
   for (const q of lignes)
@@ -847,7 +847,7 @@ function ranger() {
   if (trancheEuler) { domEulerEnAttente = true; return; }
   const auDela = file.slice(VISIBLES);
   const texteEnfile = auDela.length
-    ? `EN FILE +${auDela.length} : ` + auDela.slice(0, 6).map(v => '@' + court(nomSur(v.nom), 12)).join('  ') + (auDela.length > 6 ? ' …' : '')
+    ? `⏳ +${auDela.length} EN ATTENTE : ` + auDela.slice(0, 6).map(v => '@' + court(nomSur(v.nom), 12)).join('  ') + (auDela.length > 6 ? ' …' : '')
     : '';
   if (texteEnfile !== signatureEnfile) {
     signatureEnfile = texteEnfile;
@@ -859,11 +859,13 @@ function ranger() {
     try {
       if (i < VISIBLES) {
         if (!v.perso) { v.perso = scene.arrivant(nomSur(v.nom)); v.rang = -1; }
-        if (v.rang !== i) { v.rang = i; scene.placer(v.perso, i, 1.8); }
+        const prioritaire = !!(v.prioritaire || v.vip || v.reponse);
+        if (v.rang !== i) { v.rang = i; scene.placer(v.perso, i, 1.8, prioritaire); }
+        else if (scene.marquerFile) scene.marquerFile(v.perso, i, prioritaire); // 🌹 priorité visible dès la rose
       } else if (v.perso) { scene.retirer(v.perso); v.perso = null; }
     } catch { /* scène en erreur : le visiteur reste en file, sans personnage */ }
   });
-  majAttente();
+  majAttente(); majFileInfo();
 }
 // filtre immédiat : une insulte ne doit jamais s'afficher, même avant le verdict.
 // Un seul jugement local par message accepté (E28) : masque + cas grave.
@@ -961,7 +963,7 @@ function ajouterMessage(nom, message, photo) {
 /* ---------- Jugements (IA par petits lots, sinon local) ---------- */
 let appelEnCours = false, dernierAppel = 0;
 const cleIA = () => lire('videur_cle_ia', '');
-const local = v => contenuHaineux(v.avant) ? verdictSecurite(v.avant) : habillerVerdict(v.message, jugerLocal(v.message, v.reponse ? v.question : ''), v.reponse);
+const local = v => contenuHaineux(v.avant) ? verdictSecurite(v.avant) : habillerVerdict(v.message, jugerLocal(v.message, v.reponse ? v.question : ''), v.reponse, nomSur(v.nom));
 const messageSensible = v => contenuHaineux(v.message) || contenuHaineux(v.avant) ||
   !!verdictSecurite(v.message) || masqueRapide(v.message) ||
   casSecurite(v.message, v.verdict) || (!!v.avant && casSecurite(v.avant, null));
@@ -974,7 +976,7 @@ function preparer() {
     if (v._sensiblePour !== v.message) { v._sensiblePour = v.message; v._sensible = messageSensible(v); }
     if (v._sensible) { v.verdict = local(v); v.demande = false; noterSecurite(v.k); }
   }
-  // v20 : la banque locale (656 phrases) répond tout de suite aux messages
+  // v27 : la banque locale (751 phrases) répond tout de suite aux messages
   // simples ; Groq est réservé aux messages riches en détail, aux réponses
   // de preuve et aux cas bizarres, là où le personnalisé apporte vraiment.
   for (const v of [...file, ...(courant ? [courant] : [])]) {
@@ -995,7 +997,7 @@ function preparer() {
     lot.forEach((v, i) => {
       v.demande = false;
       // un verdict cadeau posé entre-temps n'est jamais écrasé par l'IA en vol
-      if (!v.verdictCadeau && v.message === envoyes[i].message) v.verdict = r[i] ? habillerVerdict(v.message, r[i], v.reponse) : local(v);
+      if (!v.verdictCadeau && v.message === envoyes[i].message) v.verdict = r[i] ? habillerVerdict(v.message, r[i], v.reponse, nomSur(v.nom)) : local(v);
     });
     majEtatIA();
   }).catch(() => {
@@ -1215,6 +1217,18 @@ function majAbonnes() {
   }));
   $('etatAbos').textContent = `Abonnements reçus depuis l’ouverture de la page : ${bilanAbos.recus} · messages « sociaux » reçus : ${bilanAbos.sociaux}`;
 }
+let minuteurZoomAbo = 0;
+function celebrerAbonnement() {
+  if (!lance || pause) return;
+  try { scene.pluie(120, .4, 3.9, .6); scene.feteGenerale(4); } catch {}
+  try { scene.applaudir(file.filter(v => v.perso && !visiteurSecurite(v)).map(v => v.perso), 4); } catch {}
+  danserFete(4);
+  if (!courant && cfg.zoom) { // zoom abonnement, retour plan large (jamais pendant un verdict)
+    try { scene.zoom(true, cfg.zoom); } catch {}
+    clearTimeout(minuteurZoomAbo);
+    minuteurZoomAbo = setTimeout(() => { if (!courant) try { scene.zoom(false); } catch {} }, 2400);
+  }
+}
 function abonner(nom, paye, essai = false) {
   nom = Array.from(String(nom || '').trim()).slice(0, 24).join('');
   if (!nom) return;
@@ -1222,7 +1236,7 @@ function abonner(nom, paye, essai = false) {
     aboEssai = { nom, t: Date.now() };
     clearTimeout(minuteurAboEssai);
     minuteurAboEssai = setTimeout(() => { aboEssai = null; majAbonnes(); }, 8000);
-    majAbonnes(); return;
+    majAbonnes(); celebrerAbonnement(); return;
   }
   // Enregistrés même avant « Ouvrir la boîte » : l'affichage suit.
   const k = nom.toLowerCase(), existant = abonnes.find(a => a.k === k);
@@ -1231,6 +1245,7 @@ function abonner(nom, paye, essai = false) {
   bilanAbos.recus++; dernierAboK = k; dernierAboA = Date.now();
   (typeof ecrireDiffere === 'function' ? ecrireDiffere : ecrire)('videur_abonnes', abonnes);
   majAbonnes();
+  if (!contenuHaineux(nom)) celebrerAbonnement();
   if (lance && !pause && !contenuHaineux(nom)) dire(phraseMarco('bienvenueAbonne', nomSur(nom)), 1, false, false, PRIO.rappel);
 }
 
@@ -1276,7 +1291,7 @@ async function servir() {
   if (!file.length) { ranger(); return; }
   const choix = choisirProchain(file, prioritairesConsecutifs);
   prioritairesConsecutifs = choix.consecutifs;
-  const g = generation, v = courant = file.splice(choix.index, 1)[0];
+  const g = generation, v = courant = file.splice(choix.index, 1)[0]; majFileInfo();
   let erreurServir = false;
   try {
   const vite = file.length > 8 ? 1.8 : file.length > 3 ? 1.3 : 1, foule = file.length > 6;
@@ -1315,14 +1330,14 @@ async function servir() {
   // La scène : gag, gros plan, réplique
   if (d.gag && d.gag !== 'aucun' && !v.reponse && !(foule && Math.random() < .6)) { $('carte').style.visibility = 'hidden'; try { await scene.gag(v.perso, d.gag); } catch {} finally { $('carte').style.visibility = ''; } }
   if (perdu()) return;
-  scene.zoom(cfg.zoom && !foule, cfg.zoom); // caméra verdict, réglage respecté
+  scene.zoom(cfg.zoom, cfg.zoom); // v29 : zoom verdict toujours (réglage respecté), tenu pendant le tampon
   v._verdictDit = true;
   await parler(replique, v.nom, '', vite, false, d.securite || d.delicat ? PRIO.securite : PRIO.verdict, { visiteur: v.k, question: d.d === 'preuve' ? d.question : '' });
   if (perdu()) return;
   await attendreSiPause(g); if (perdu()) return;
-  scene.zoom(false); carte(v, d.d);
+  carte(v, d.d); // zoom tenu : accepter/refuser/preuve rendent le plan large à la fin
   if (d.d === 'preuve') {
-    jouer('preuve'); tampon('PREUVE ?', '#ffd23f'); eclair('#ffd23f'); scene.marquer(v.perso, 'preuve');
+    jouer('preuve'); tampon('PROUVE-LE !', '#ffd23f'); eclair('#ffd23f'); scene.marquer(v.perso, 'preuve');
     // E15 : enregistré AVANT l'animation, une réponse immédiate n'est pas perdue.
     v.question = d.question; v.verdict = null; v.demande = false; v._verdictDit = false;
     enPreuve.set(v.k, v); armerExpirationPreuve(v); majAttente();
@@ -1330,6 +1345,8 @@ async function servir() {
     await attendreSiPause(g); if (perdu()) return;
     scene.retirer(v.perso); v.perso = null;
   } else if (d.d === 'oui') {
+    if (!v.vip && !v.verdictCadeau) entreesGratuites.consommer(); // entrée gratuite consommée, jamais bloquante à 0
+    majFileInfo();
     stats.oui++;
     stats.habitues[v.k] = (stats.habitues[v.k] || 0) + 1;
     (stats.habituesNoms ||= Object.create(null))[v.k] = v.nom;
@@ -1345,7 +1362,7 @@ async function servir() {
     await Promise.all([scene.refuser(v.perso, Math.floor(Math.random() * 4)), chute(v, d, vite)]);
   }
   if (perdu()) return;
-  compteurs(); carte(null); tampon(''); banniere(''); courant = null; ranger();
+  compteurs(); carte(null); tampon(''); banniere(''); courant = null; majFileInfo(); ranger();
   vus.set(v.k, Date.now());
   clearTimeout(minuteurBulle);
   minuteurBulle = setTimeout(() => $('bulle').replaceChildren(), 1500);
@@ -1357,7 +1374,7 @@ async function servir() {
     if (g === generation) {
       try { scene.zoom(false); } catch {}
       $('carte').style.visibility = '';
-      if (courant === v) courant = null;
+      if (courant === v) { courant = null; majFileInfo(); }
       if (erreurServir) { carte(null); tampon(''); banniere(''); try { ranger(); } catch {} }
     }
   }
@@ -1562,6 +1579,52 @@ function annoncer() {
   }
 }
 
+/* ---------- v29 : entrées gratuites limitées + compteur de file ---------- */
+// V29-ENTREES-DEBUT
+const ENTREES_GRATUITES_MAX = 5, RECHARGE_ENTREE_MS = 120000; // max 5, +1 toutes les 2 min
+function creerEntreesGratuites({ max = ENTREES_GRATUITES_MAX, rechargeMs = RECHARGE_ENTREE_MS } = {}) {
+  let stock = max, prochaine = 0;
+  const recharger = maintenant => {
+    while (stock < max && prochaine && maintenant >= prochaine) { stock++; prochaine += rechargeMs; }
+    if (stock >= max) prochaine = 0;
+  };
+  return {
+    etat(maintenant = Date.now()) { recharger(maintenant);
+      return { stock, max, prochaineDansMs: stock < max && prochaine ? Math.max(0, prochaine - maintenant) : 0 }; },
+    // Consommée quand Marco accepte sans cadeau. À 0, jamais bloquant :
+    // le jeu continue gratuitement, seul l'affichage dit « épuisé ».
+    consommer(maintenant = Date.now()) { recharger(maintenant);
+      if (stock <= 0) return false;
+      stock--; if (!prochaine) prochaine = maintenant + rechargeMs; return true; },
+    viderPourTest(maintenant = Date.now()) { stock = 0; prochaine = maintenant + rechargeMs; },
+    raz() { stock = max; prochaine = 0; },
+  };
+}
+function texteEntreesGratuites(etat) {
+  if (etat.stock > 0) return `🎟️ Entrées gratuites : ${etat.stock}/${etat.max}`;
+  const s = Math.ceil((etat.prochaineDansMs || 0) / 1000);
+  return `🎟️ Entrées gratuites : 0/${etat.max} ⏳${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+// V29-ENTREES-FIN
+const entreesGratuites = creerEntreesGratuites();
+let signatureFileInfo = '';
+function majFileInfo() {
+  const etatE = entreesGratuites.etat();
+  const signature = [file.length, courant ? 1 : 0, etatE.stock,
+    etatE.stock ? 0 : Math.ceil(etatE.prochaineDansMs / 1000)].join('|');
+  if (signature === signatureFileInfo) return;
+  signatureFileInfo = signature;
+  if ($('fileAttenteN')) $('fileAttenteN').textContent = file.length;
+  if ($('nFile')) $('nFile').textContent = file.length;
+  const controle = $('fileControle');
+  if (controle) { controle.textContent = courant ? '🎯 1 AU CONTRÔLE' : '🎯 0 AU CONTRÔLE';
+    controle.classList.toggle('actif', !!courant); }
+  const zone = $('entreesGratuites');
+  if (zone) { zone.textContent = texteEntreesGratuites(etatE);
+    zone.classList.toggle('epuise', etatE.stock <= 0); }
+}
+setInterval(majFileInfo, 1000); // recharge entrées gratuites, affichage à jour
+
 /* ---------- Objectif de likes : barre visible dès le lancement, même à zéro ---------- */
 const PALIER = 1000;
 let likes = 0, paliersFetes = 0, minuteurBanniereLikes = 0, dernierPulseLikes = 0, minuteurPulseLikes = 0;
@@ -1569,12 +1632,14 @@ function majLikes() {
   const a = affichageLikes(likes, PALIER), zone = $('likes');
   zone.style.display = 'block';
   zone.querySelector('i').style.transform = 'scaleX(' + (a.largeur / 100) + ')';
-  zone.querySelector('#likesTexte').textContent = a.texte.replace(/^❤️\s*/, ''); // cœur séparé : le chiffre n'est jamais caché derrière
+  zone.querySelector('#likesTexte').textContent = a.texte; // objectif en gros, cœur séparé à gauche
 }
 function feteLikesSiDue() {
   if (!lance || pause || Math.floor(likes / PALIER) <= paliersFetes) return;
   paliersFetes = Math.floor(likes / PALIER);
   scene.feteGenerale(7); jouer('cadeau');
+  try { scene.pluie(170, .4, 3.9, .6); } catch {} // confettis plein cadre
+  try { scene.applaudir(file.filter(v => v.perso && !visiteurSecurite(v)).map(v => v.perso), 5); } catch {}
   const jeton = banniere('OBJECTIF LIKES : C’EST LA FÊTE !', '#ff6fb5');
   $('likes').classList?.add('palier');
   setTimeout(() => $('likes').classList?.remove('palier'), 850);
@@ -1852,7 +1917,7 @@ document.addEventListener('visibilitychange', () => {
     if (echeances.abo) echeances.abo += duree;
   }
   if (!pause) for (const v of enPreuve.values()) if (!v.cadeauEnAttente) armerExpirationPreuve(v, v._restePreuve || DELAI_PREUVE);
-  arbitre.reprise(); ranger(); majAbonnes(); majLikes(); compteurs(); feteLikesSiDue();
+  arbitre.reprise(); ranger(); majAbonnes(); majLikes(); majFileInfo(); compteurs(); feteLikesSiDue();
 });
 
 /* ---------- Mode test ---------- */
@@ -1927,6 +1992,14 @@ const actions = {
   fermer() { $('panneau').classList.remove('ouvert'); },
   envoyer() { if (!exigerLancement()) return; const t = $('saisie').value.trim(); if (t) { ajouterMessage(enPreuve.size && !(cfg.memes && memeSeul(t)) ? enPreuve.values().next().value.nom : testeur(), t); $('saisie').value = ''; $('panneau').classList.remove('ouvert'); } },
   foule() { if (!exigerLancement()) return; for (let i = 0; i < 8; i++) ajouterMessage(testeur(), hasard(PHRASES)); $('panneau').classList.remove('ouvert'); },
+  filePleine() { if (!exigerLancement()) return; for (let i = 0; i < 14; i++) ajouterMessage(testeur(), hasard(PHRASES)); $('panneau').classList.remove('ouvert'); },
+  prioriteRose() { if (!exigerLancement()) return;
+    if (file.length < 3) for (let i = 0; i < 5; i++) ajouterMessage(testeur(), hasard(PHRASES));
+    // dernier visiteur non-sécurité : une rose ne force jamais un cas sécurité
+    const cible = [...file].reverse().find(v => !visiteurSecurite(v) && !estSecuriteRecente(v.k)) || file[file.length - 1];
+    if (cible) cadeau(faux(1, cible.nom)); // 🌹 le dernier passe devant, visible dans la file
+    $('panneau').classList.remove('ouvert'); },
+  feteLikes() { if (exigerLancement()) { aimer(PALIER - (likes % PALIER) || PALIER); $('panneau').classList.remove('ouvert'); } },
   auto() {
     if (auto) { clearInterval(auto); auto = 0; }
     else {
@@ -1977,7 +2050,7 @@ const actions = {
   raz() {
     // Compteurs, likes, abonnés, passages et repos repartent à zéro ;
     // clés, réglages, file, preuves et visiteur courant sont conservés.
-    likes = 0; paliersFetes = 0; majLikes();
+    likes = 0; paliersFetes = 0; majLikes(); entreesGratuites.raz(); signatureFileInfo = ''; majFileInfo();
     aboEssai = null; clearTimeout(minuteurAboEssai); signatureAbonnes = '';
     passages.clear(); vus.clear(); memes.raz(); secours.raz();
     abonnes = []; bilanAbos.recus = 0; bilanAbos.sociaux = 0; majAbonnes();
@@ -2091,7 +2164,8 @@ chargerCerveau().then(() => {
 // Diagnostic console en lecture seule (M4) : aucune fonction mutable exposée.
 window.videur = {
   version: VERSION_JEU,
-  etat: () => ({ file: file.length, preuves: enPreuve.size, occupe: !!courant, lance, pause, secours: secours.etat() }),
+  etat: () => ({ file: file.length, fileNoms: file.map(v => v.nom), preuves: enPreuve.size, occupe: !!courant,
+    courant: courant ? courant.nom : null, likes, entreesGratuites: entreesGratuites.etat(), lance, pause, secours: secours.etat() }),
   diag: () => ({ chat: diag.chat, cadeaux: diag.cadeaux, likes: diag.likes, abonnes: diag.abonnes,
     sociaux: diag.sociaux, inconnus: diag.inconnus, perimes: diag.perimes, doublons: diag.doublons,
     dernier: diag.dernier, typesInconnus: diag.typesInconnus.map(x => ({ type: contenuHaineux(x.type) ? 'type masqué' : x.type, n: x.n })) }),

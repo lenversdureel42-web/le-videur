@@ -1,4 +1,4 @@
-// Scène animée « ultime » (version 25, plein écran iPhone) : hybride propre inspiré des lives
+// Scène animée « ultime » (version 29 : file visible étiquetée, zoom verdict tenu, applaudissements) : hybride propre inspiré des lives
 // concurrents (guichet du videur à droite avec boutons rouge/vert, visiteur
 // qui marche, pleure recalé, entre par la porte accepté, éjecté au ressort
 // refusé, caméra plan large / zoom verdict) SANS copier leur identité :
@@ -6,7 +6,7 @@
 // nos visiteurs bloc stylisés. Même API que la scène v21 : moteur, phrases,
 // mèmes, voix et sécurité inchangés. Cible iPhone 16 Pro Max, cadre 9:16,
 // zones sûres TikTok, long live, descente qualité auto.
-export const VERSION_SCENE = 15; // aligné sur l'import scene.js?v=15 de jeu.js
+export const VERSION_SCENE = 17; // aligné sur l'import scene.js?v=17 de jeu.js
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const borne = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -153,7 +153,7 @@ export function creerScene(canvas) {
     const echelle = H * borne(0.105 + z * 0.035, 0.055, 0.17);
     return {
       x: W * (0.475 - x * 0.105),
-      y: H * (0.745 + z * 0.045) - y * echelle,
+      y: H * (0.832 + z * 0.045) - y * echelle, // v28 : pieds posés sur le tapis, plus en l'air devant la porte
       echelle,
     };
   }
@@ -162,6 +162,7 @@ export function creerScene(canvas) {
     const p = {
       nom: String(nom || 'spectateur'), cible: 'repos', humeur: 'neutre', phase: Math.random() * 6,
       jeton: 0, app: apparence(nom), alpha: 1, rot: 0, saut: 0, sens: 1, pleure: false, ecrasement: 1, ressort: 0,
+      rangFile: null, prioritaireFile: false, applaudit: 0,
       racine: { position: { x: depuis[0], y: 0, z: depuis[1] }, rotation: { y: 0, z: 0 }, scale: { setScalar(s) { p.echellePerso = s; } } },
       echellePerso: 1,
     };
@@ -215,10 +216,16 @@ export function creerScene(canvas) {
   /* ---------- API jeu (identique v21, caméra/boutons en plus) ---------- */
   const api = {
     arrivant, retirer, aller, attendre, anime, pluie,
-    placer(p, i, vitesse) { const [x, z] = FILE[Math.min(i, FILE.length - 1)]; return aller(p, x, z, vitesse, 'marche'); },
+    placer(p, i, vitesse, prioritaire) { if (p) { p.rangFile = i; p.prioritaireFile = !!prioritaire; }
+      const [x, z] = FILE[Math.min(i, FILE.length - 1)]; return aller(p, x, z, vitesse, 'marche'); },
+    marquerFile(p, i, prioritaire) { if (p) { p.rangFile = i; p.prioritaireFile = !!prioritaire; } },
+    applaudir(persos = [], duree = 4) { let n = 0;
+      for (const p of persos || []) if (p) { p.applaudit = t + duree; envol('👏', 2, p.racine.position.x, 2.35, p.racine.position.z + .3, .3, 1.6, .24); n++; }
+      return n; },
     async presenter(p, vitesse = 1) {
       videur.cible = 'crois'; videur.humeur = 'neutre'; bouton = null;
-      if (vitesse <= 1.3) { cameraArmee = performance.now(); camera(.38); } // plan moyen : marche vers le guichet
+      if (p) p.rangFile = null; // au contrôle : plus de numéro de file
+      cameraArmee = performance.now(); camera(.42); // plan moyen : le premier avance vers Marco
       await aller(p, ...PLACE, 1.5 * vitesse, 'marche');
     },
     reflechir(p) { videur.cible = 'reflechit'; videur.humeur = 'doute'; if (p) p.cible = 'repos'; if (performance.now() - cameraArmee < 25000) camera(.62); },
@@ -368,7 +375,7 @@ export function creerScene(canvas) {
       envol({ oui: '✨', non: '💢', preuve: '❓' }[genre] || '✨', 5, p.racine.position.x, 2.15, p.racine.position.z + .25, .45, 1.2, .3);
     },
     effetCadeau(niveau) {
-      if (niveau === 1) { envol('🌹', 5, -.6, 1.1, .8, 1, 1.6, .34); envol('💖', 6, -1.2, 2.0, 1.1, .8, 1.6, .28); return; }
+      if (niveau === 1) { envol('🌹', 5, -.6, 1.1, .8, 1, 1.6, .25); envol('💖', 6, -1.2, 2.0, 1.1, .8, 1.6, .21); return; }
       if (niveau === 2) { envol('🪙', 14, -.2, 1, .9, 1.5, 2, .28); [-1.4, .9, .1].forEach((x, i) => attendre(i * .35).then(() => feu(x, 2.7))); return; }
       for (let i = 0; i < 8; i++) attendre(i * .5).then(() => feu(rnd(-1.6, 1.4), rnd(1.9, 3.3)));
       envol('👑', 6, -.2, 1.3, 1.0, 1.5, 2.2, .27); secousse = .6; disco = 5.5;
@@ -494,7 +501,7 @@ export function creerScene(canvas) {
      une surcouche — cadre doré lumineux, reflets, et ouverture réelle à
      l'acceptation (intérieur éclatant + vantaux qui coulissent). */
   function dessinerPorte(t) {
-    const x0 = W * .287, x1 = W * .713, y0 = H * .363, y1 = H * .743;
+    const x0 = W * .278, x1 = W * .722, y0 = H * .350, y1 = H * .737; // v28 : calée sur la vraie porte du décor
     const ouv = lisse(borne(porteAffichee, 0, 1));
     if (ouv > .01) {
       // Intérieur du club révélé : lumière dorée/magenta, lustres, silhouettes.
@@ -533,8 +540,7 @@ export function creerScene(canvas) {
         gv.addColorStop(0, 'rgba(255,190,90,.20)'); gv.addColorStop(.5, 'rgba(255,95,168,.14)');
         gv.addColorStop(1, 'rgba(40,10,70,.30)');
         ctx.fillStyle = gv; ctx.fillRect(vx, y0, demi, y1 - y0);
-        ctx.strokeStyle = 'rgba(255,210,63,.95)'; ctx.lineWidth = Math.max(2, W * .004);
-        ctx.strokeRect(vx + 2, y0 + 2, demi - 4, y1 - y0 - 4);
+        // v28 : aucun cadre jaune sur les vantaux, juste le verre teinté.
         ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = Math.max(1.5, W * .003);
         ctx.beginPath(); ctx.moveTo(vx + demi * .25, y1); ctx.lineTo(vx + demi * .6, y0); ctx.stroke();
         const px = c < 0 ? vx + demi - W * .014 : vx + W * .014;
@@ -547,18 +553,9 @@ export function creerScene(canvas) {
       ctx.lineTo(W * .78, H * .90); ctx.lineTo(W * .22, H * .90); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
-    // Cadre néon doré autour de la porte, toujours présent, pulsation douce.
-    ctx.save();
-    ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = Math.max(2.5, W * .005);
-    ctx.shadowColor = 'rgba(255,180,0,.95)'; ctx.shadowBlur = W * (.010 + .006 * Math.sin(t * 2));
-    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
-    ctx.shadowBlur = 0;
-    // Seuil lumineux au pied de la porte.
-    const gs = ctx.createLinearGradient(x0, 0, x1, 0);
-    gs.addColorStop(0, 'rgba(255,45,149,0)'); gs.addColorStop(.5, 'rgba(255,210,63,.95)');
-    gs.addColorStop(1, 'rgba(255,45,149,0)');
-    ctx.fillStyle = gs; ctx.fillRect(x0 - W * .01, y1 - 2, (x1 - x0) + W * .02, Math.max(3, H * .004));
-    ctx.restore();
+    // v28 : plus de cadre néon jaune ni de seuil lumineux — la porte du
+    // décor reste entière, rien ne la coupe. L'ouverture seule se voit,
+    // par la lumière intérieure et les vantaux qui coulissent.
   }
 
   /* Cordons : déjà présents dans le décor illustré, rien à dessiner. */
@@ -573,29 +570,32 @@ export function creerScene(canvas) {
 
   /* Guichet de Marco à droite : fond de cabine + enseigne, Marco illustré
      dedans (buste), comptoir devant avec boutons rouge/ambre/vert. */
-  const GUICHET = { x0: .60, x1: .99, haut: .34, comptoir: .74, bas: .828, centre: .72 };
+  const GUICHET = { x0: .60, x1: .99, haut: .34, comptoir: .74, bas: .918, centre: .695 }; // v28 : bas = pieds sur le tapis
   function dessinerGuichetFond(t) {
     // Aucune cabine, aucun contour : juste un halo néon discret derrière
     // Marco et son ombre au sol, il est debout devant la porte.
     ctx.save();
-    const halo = ctx.createRadialGradient(W * .72, H * .58, 0, W * .72, H * .58, W * .30);
+    const halo = ctx.createRadialGradient(W * .695, H * .58, 0, W * .695, H * .58, W * .30);
     halo.addColorStop(0, 'rgba(255,45,149,.20)'); halo.addColorStop(1, 'rgba(255,45,149,0)');
     ctx.fillStyle = halo; ctx.fillRect(W * .42, H * .26, W * .58, H * .60);
-    ellipse(W * .72, H * .828, W * .115, H * .013, '#000000', .5);
-    ellipse(W * .72, H * .826, W * .075, H * .008, '#000000', .45);
+    // Ombre de contact sous les chaussures : large, sombre, sur le tapis.
+    ellipse(W * .695, H * .926, W * .150, H * .014, 'rgba(255,45,149,.30)'); // reflet néon sur le tapis
+    ellipse(W * .70, H * .920, W * .155, H * .017, '#000000', .66);
+    ellipse(W * .695, H * .918, W * .105, H * .011, '#000000', .72);
+    ellipse(W * .695, H * .917, W * .060, H * .007, '#000000', .78);
     ctx.restore();
   }
   function dessinerAmpoules(t) {}
   function dessinerMarco(t) {
     const pose = poseMarco();
-    if (pose !== videur.poseAffichee) { videur.posePrecedente = videur.poseAffichee; videur.poseAffichee = pose; videur.fondu = 0; }
+    if (pose !== videur.poseAffichee) { videur.posePrecedente = videur.poseAffichee; videur.poseAffichee = pose; videur.fondu = 1; } // v28 : changement de pose net, jamais fantôme
     videur.fondu = Math.min(1, videur.fondu + .22);
     const danse = videur.cible === 'danse';
     const respiration = Math.sin(t * 1.7) * H * .0022;
     const rebond = danse ? Math.abs(Math.sin((t + videur.phase) * 7.4)) * H * .030 : 0;
     const parle = videur.parle > 0 ? Math.abs(Math.sin(t * 15)) * H * .0035 : 0;
-    const hauteur = H * .50;
-    const bas = H * .828 - rebond;
+    const hauteur = H * .485;
+    const bas = H * GUICHET.bas - rebond; // pieds au sol (rebond seulement en danse)
     const centreX = W * GUICHET.centre + (danse ? Math.sin((t + videur.phase) * 7.4) * W * .014 : Math.sin(t * .5) * W * .003);
     const inclinaison = danse ? Math.sin((t + videur.phase) * 7.4) * .06 : Math.sin(t * .43) * .009;
     const dessiner = (nom, alpha) => {
@@ -603,7 +603,7 @@ export function creerScene(canvas) {
       if (!prete(im) || alpha <= 0) return;
       const w = hauteur * im.naturalWidth / im.naturalHeight;
       ctx.save(); ctx.globalAlpha = alpha;
-      ctx.translate(centreX, bas + respiration - parle); ctx.rotate(inclinaison);
+      ctx.translate(centreX, bas); ctx.rotate(inclinaison); // v28 : les pieds restent collés au sol, pas de flottement respiration/parole
       if (niveauDegrade === 0) { ctx.shadowColor = 'rgba(255,170,40,.55)'; ctx.shadowBlur = W * .03; }
       ctx.drawImage(im, -w / 2, -hauteur, w, hauteur);
       ctx.restore();
@@ -615,7 +615,7 @@ export function creerScene(canvas) {
     // Boutons verdict flottants, compacts, en bas à droite : lisibles,
     // sans cabine ni cadre autour de Marco.
     boutonT += dt;
-    const cy = H * .775;
+    const cy = H * .815; // v28 : au-dessus des pieds de Marco, jamais sur ses chaussures
     ctx.save();
     ctx.fillStyle = 'rgba(13,7,36,.72)';
     arrondi(W * .655, cy - H * .034, W * .33, H * .068, H * .034); ctx.fill();
@@ -666,6 +666,60 @@ export function creerScene(canvas) {
      (marche bob+inclinaison, attente respiration, supplique penchée,
      joie saut, pleurs larmes, danse rebond synchronisé, éjection
      ressort squash). Repli canvas si l'atlas n'est pas encore chargé. */
+
+  /* Étiquette pseudo v29 : chaque visiteur de la file porte son numéro de
+     position et son pseudo au-dessus de la tête (🌹 si prioritaire), le
+     visiteur au contrôle porte son pseudo en doré. Pilule toujours dans le
+     cadre (clampée), police réduite pour tenir, rangs impairs décalés en
+     hauteur pour ne pas se chevaucher, jamais sur l'enseigne PARADIS Club. */
+  function dessinerEtiquette(p, pr, ySol, h, alpha) {
+    const rang = (p.rangFile === null || p.rangFile === undefined) ? null : p.rangFile;
+    if (rang === null && p.racine.position.z < .7) return;
+    const pseudo = '@' + p.nom.slice(0, 16);
+    const texte = rang === null ? pseudo : (p.prioritaireFile ? '🌹 ' : '') + pseudo;
+    let taille = Math.max(11, h * (rang === null ? .044 : .052));
+    ctx.font = `800 ${taille}px system-ui, sans-serif`;
+    const badge = rang === null ? 0 : taille * 1.55;
+    let tw = ctx.measureText(texte).width + h * .07 + badge;
+    const maxW = W * .30;
+    if (tw > maxW) { taille *= maxW / tw; ctx.font = `800 ${taille}px system-ui, sans-serif`;
+      tw = ctx.measureText(texte).width + h * .07 + taille * (rang === null ? 0 : 1.55); }
+    const th = Math.max(h * .085, taille * 1.55);
+    // Escalier absolu par rang : 5 lignes distinctes au-dessus des têtes,
+    // aucune étiquette recouverte par la suivante ni par un visiteur.
+    // Clampée dans la zone réellement visible, zoom caméra compris :
+    // une étiquette n'est jamais coupée par le bord, même en gros plan.
+    const echelleCam = 1.01 + plan * .17;
+    const xVis = W * (.50 + plan * .055) - W * .5 / echelleCam;
+    const lx = borne(pr.x - tw / 2, xVis + W * .008, xVis + W / echelleCam - tw - W * .008);
+    const ly = rang !== null ? H * (.505 - rang * .031)
+      : Math.max(H * .345, ySol - h * 1.10 - th);
+    ctx.save(); ctx.globalAlpha = alpha;
+    if (p.prioritaireFile && rang !== null) {
+      const g = ctx.createLinearGradient(lx, ly, lx + tw, ly);
+      g.addColorStop(0, 'rgba(124,29,158,.95)'); g.addColorStop(1, 'rgba(255,45,149,.95)');
+      ctx.fillStyle = g;
+    } else ctx.fillStyle = 'rgba(10,6,32,.93)';
+    arrondi(lx, ly, tw, th, th / 2); ctx.fill();
+    ctx.strokeStyle = p.prioritaireFile && rang !== null ? '#ffd23f' : 'rgba(255,210,63,.9)';
+    ctx.lineWidth = Math.max(1.4, W * .0035); ctx.stroke();
+    let tx = lx + h * .035;
+    if (rang !== null) {
+      const r = th * .40, cx = lx + r + th * .10, cy = ly + th / 2;
+      ctx.fillStyle = p.prioritaireFile ? '#ffd23f' : '#7c4dff';
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.283); ctx.fill();
+      ctx.fillStyle = p.prioritaireFile ? '#1a0b2e' : '#fff';
+      ctx.font = `900 ${r * 1.25}px system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(rang + 1), cx, cy + r * .06);
+      tx = cx + r + th * .14;
+      ctx.font = `800 ${taille}px system-ui, sans-serif`;
+    }
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(texte, tx, ly + th / 2 + taille * .04);
+    ctx.restore();
+  }
+
   function dessinerVisiteurSprite(p, t) {
     const pos = p.racine.position, pr = proj(pos.x, pos.y, pos.z), prSol = proj(pos.x, 0, pos.z);
     const a = p.app, detail = niveauDegrade;
@@ -675,7 +729,9 @@ export function creerScene(canvas) {
     const content = p.humeur === 'content' || p.cible === 'saut';
     const ph = (t + p.phase) * (danse ? 7.4 : 9);
     const saut = p.cible === 'saut' ? Math.abs(Math.sin((t + p.phase) * 6)) * .35 : 0;
+    const applaudit = t < (p.applaudit || 0);
     const rebond = danse ? Math.abs(Math.sin(ph)) * .20
+      : applaudit ? Math.abs(Math.sin((t + p.phase) * 10)) * .13
       : marche ? Math.abs(Math.sin(ph)) * .055
       : Math.sin(t * 1.8 + p.phase) * .012;
     const prof = borne(.90 + pos.z * .10, .78, 1.02);
@@ -688,13 +744,13 @@ export function creerScene(canvas) {
     const ombreK = 1 / (1 + altitude * .55);
     if (detail < 3) {
       const go = ctx.createRadialGradient(prSol.x + w * .10, prSol.y, 0, prSol.x + w * .10, prSol.y, w * .80);
-      go.addColorStop(0, `rgba(0,0,0,${.55 * ombreK})`);
+      go.addColorStop(0, `rgba(0,0,0,${.68 * ombreK})`);
       go.addColorStop(.55, `rgba(0,0,0,${.32 * ombreK})`);
       go.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = go;
       ctx.beginPath(); ctx.ellipse(prSol.x + w * .10, prSol.y, w * .80 * (0.7 + .3 * ombreK), h * .045, 0, 0, 6.283); ctx.fill();
     } else ellipse(prSol.x + w * .08, prSol.y, w * .58, h * .032, '#000000', .42 * ombreK);
-    ellipse(prSol.x, prSol.y, w * .36 * ombreK, h * .020, '#000000', .5 * ombreK);
+    ellipse(prSol.x, prSol.y, w * .44 * ombreK, h * .026, '#000000', .72 * ombreK); // contact chaussures/sol
     if (detail < 2 && altitude < .6) {
       ctx.globalCompositeOperation = 'lighter';
       ellipse(prSol.x - w * .18, prSol.y + h * .024, w * .32, h * .016, 'rgba(255,190,80,.22)');
@@ -719,7 +775,7 @@ export function creerScene(canvas) {
       ellipse(rx, ry - rh, w * .36, h * .018, '#6a71b8');
       ctx.restore();
     }
-    const baisse = supplie ? h * .022 : triste ? h * .012 : danse ? (1 - Math.abs(Math.sin(ph))) * h * .018 : 0;
+    const baisse = danse ? (1 - Math.abs(Math.sin(ph))) * h * .018 : 0; // v28 : supplique/tristesse par inclinaison seule, pieds au sol
     ctx.save();
     ctx.translate(pr.x, ySol - (p.ressort > .02 && pos.y === 0 ? h * .115 * p.ressort : 0) + baisse);
     ctx.rotate((p.rot || 0)
@@ -753,20 +809,7 @@ export function creerScene(canvas) {
       }
     }
     ctx.restore();
-    if (pos.z >= .7) {
-      const texte = p.nom.slice(0, 18);
-      ctx.font = `800 ${Math.max(9, h * .040)}px system-ui, sans-serif`;
-      const tw = ctx.measureText(texte).width + h * .075;
-      const lx = pr.x - tw / 2, ly = ySol - h * 1.13;
-      ctx.fillStyle = 'rgba(10,6,32,.92)';
-      arrondi(lx, ly, tw, h * .085, h * .042); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,210,63,.9)'; ctx.lineWidth = 1.3; ctx.stroke();
-      ctx.fillStyle = '#ffd23f';
-      ctx.save(); ctx.translate(lx + h * .032, ly + h * .0425); ctx.rotate(Math.PI / 4);
-      ctx.fillRect(-h * .011, -h * .011, h * .022, h * .022); ctx.restore();
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(texte, pr.x + h * .014, ly + h * .044);
-    }
+    dessinerEtiquette(p, pr, ySol, h, alpha);
     ctx.restore();
   }
 
@@ -782,7 +825,9 @@ export function creerScene(canvas) {
     const ph = (t + p.phase) * (danse ? 7.4 : 9);
     const bal = marche || danse ? Math.sin(ph) : 0;
     const saut = p.cible === 'saut' ? Math.abs(Math.sin((t + p.phase) * 6)) * .35 : 0;
+    const applaudit = t < (p.applaudit || 0);
     const rebond = danse ? Math.abs(Math.sin(ph)) * .20
+      : applaudit ? Math.abs(Math.sin((t + p.phase) * 10)) * .13
       : marche ? Math.abs(Math.sin(ph)) * .05
       : Math.sin(t * 1.8 + p.phase) * .012;
     // Échelle de profondeur renforcée : la file recule vraiment, le
@@ -801,13 +846,13 @@ export function creerScene(canvas) {
     ctx.save();
     if (detail < 3) {
       const go = ctx.createRadialGradient(prSol.x + w * .10, prSol.y, 0, prSol.x + w * .10, prSol.y, w * .78);
-      go.addColorStop(0, `rgba(0,0,0,${.52 * ombreK})`);
+      go.addColorStop(0, `rgba(0,0,0,${.66 * ombreK})`);
       go.addColorStop(.55, `rgba(0,0,0,${.30 * ombreK})`);
       go.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = go;
       ctx.beginPath(); ctx.ellipse(prSol.x + w * .10, prSol.y, w * .78 * (0.7 + .3 * ombreK), h * .045, 0, 0, 6.283); ctx.fill();
     } else ellipse(prSol.x + w * .08, prSol.y, w * .55, h * .032, '#000000', .4 * ombreK);
-    ellipse(prSol.x, prSol.y, w * .34 * ombreK, h * .020, '#000000', .5 * ombreK); // occlusion de contact
+    ellipse(prSol.x, prSol.y, w * .42 * ombreK, h * .026, '#000000', .72 * ombreK); // occlusion de contact renforcée v28
     if (detail < 2 && altitude < .6) { // reflet du tapis / néons sous les pieds
       ctx.globalCompositeOperation = 'lighter';
       ellipse(prSol.x - w * .16, prSol.y + h * .022, w * .30, h * .016, 'rgba(255,190,80,.20)');
@@ -1392,27 +1437,7 @@ export function creerScene(canvas) {
     dessinerBras(1); // bras proche devant le torse
     ctx.restore(); // corps
 
-    /* Étiquette pseudo : visiteur principal uniquement (file sans
-       étiquettes chevauchées), pilule dorée compacte. */
-    if (pos.z < .7) return;
-    ctx.save(); ctx.globalAlpha = alpha;
-    const texte = p.nom.slice(0, 18);
-    ctx.font = `800 ${Math.max(9, h * .040)}px system-ui, sans-serif`;
-    const tw = ctx.measureText(texte).width + h * .075;
-    const lx = pr.x - tw / 2, ly = ySol - h * 1.13;
-    if (detail < 3) {
-      const g = ctx.createLinearGradient(0, ly, 0, ly + h * .085);
-      g.addColorStop(0, 'rgba(43,28,86,.94)'); g.addColorStop(1, 'rgba(10,6,32,.94)');
-      ctx.fillStyle = g;
-    } else ctx.fillStyle = 'rgba(10,6,32,.92)';
-    arrondi(lx, ly, tw, h * .085, h * .042); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,210,63,.9)'; ctx.lineWidth = 1.3; ctx.stroke();
-    ctx.fillStyle = '#ffd23f';
-    ctx.save(); ctx.translate(lx + h * .032, ly + h * .0425); ctx.rotate(Math.PI / 4);
-    ctx.fillRect(-h * .011, -h * .011, h * .022, h * .022); ctx.restore();
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(texte, pr.x + h * .014, ly + h * .044);
-    ctx.restore();
+    dessinerEtiquette(p, pr, ySol, h * 1.35, alpha);
   }
 
   function dessinerBenne(t) {
@@ -1546,7 +1571,7 @@ export function creerScene(canvas) {
     }
     fete = Math.max(0, fete - dt); disco = Math.max(0, disco - dt);
     videur.parle = Math.max(0, videur.parle - dt);
-    if (fete > 0 && Math.random() < dt * [14, 8, 4, 0][niveauDegrade]) pluie(14, rnd(-.8, 1.6), 3.9, rnd(-.3, 1.4));
+    if (fete > 0 && Math.random() < dt * [20, 12, 6, 0][niveauDegrade]) pluie(16, rnd(-.8, 1.6), 3.9, rnd(-.3, 1.4));
     plan += (planVise - plan) * (1 - Math.exp(-dt * 3.4)); // mouvements caméra doux
     taille();
     if (!W || !H) return;
@@ -1554,8 +1579,8 @@ export function creerScene(canvas) {
     if (secousse > 0) { secousse = Math.max(0, secousse - dt); ctx.translate((Math.random() - .5) * secousse * W * .02, (Math.random() - .5) * secousse * H * .012); }
     /* Caméra cinématique globale : plan large d'attente (léger travelling),
        zoom/pan vers visiteur + guichet au verdict, retour large ensuite. */
-    const echelleCam = 1.01 + plan * .13; // zoom verdict adouci : file et enseigne restent dans le cadre
-    const foyerX = W * (.50 + plan * .07) + Math.sin(t * .13) * W * .007 * (1 - plan);
+    const echelleCam = 1.01 + plan * .17; // v29 : zoom verdict franc sur Marco + visiteur, retour plan large après
+    const foyerX = W * (.50 + plan * .055) + Math.sin(t * .13) * W * .007 * (1 - plan);
     const foyerY = H * (.545 + plan * .028) + Math.cos(t * .11) * H * .0035 * (1 - plan);
     ctx.translate(W / 2, H * .55);
     ctx.scale(echelleCam, echelleCam);
