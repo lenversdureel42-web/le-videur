@@ -192,15 +192,149 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
 #enfile{left:2vw;right:48vw;top:21.3vh;min-height:6.9vh}
 #abonnes{left:2vw;right:48vw;top:28.5vh;min-height:6.4vh}
 #cadeau{left:2vw;right:48vw;top:28.5vh;min-height:6.4vh}
-#bulle{left:55vw;right:2vw;top:28.2vh;height:5.4vh}
+#bulle{left:55vw;right:2vw;top:25.4vh;height:6.8vh}
+#vip{height:9vh}#abonnes{top:30.6vh;min-height:5.6vh}#cadeau{top:30.6vh}
+#piste{left:2vw;right:46vw;bottom:18.4vh;height:16.4vh}#jackpot{left:5vw;right:5vw;top:37.5vh;height:12.5vh}
 #tampon{left:16vw;right:16vw;top:35.2vh;height:5.4vh}
-#fileInfo{left:2vw;right:44vw;bottom:18.7vh;height:6vh}
+#fileInfo{height:auto}
 #banniere{left:10vw;right:34vw;top:39.8vh;height:2.6vh}
 #reactionMeme{left:14vw;right:30vw;top:43.6vh;height:5vh}
 #aide{left:2.5vw;right:39vw;bottom:12vh;height:2.6vh}#roue,#sortieSpectateur{left:64vw;right:2.5vw;bottom:12vh;height:2.6vh}
 #rappel{left:6vw;right:6vw;bottom:15.1vh;height:2vh}
 #bulle div{font-size:3.35vw}#carte p{font-size:3.45vw}
 }
+
+/* v30 : intérieur visible, mur des légendes, jackpot, zéro recouvrement */
+#menu div{white-space:nowrap;font-size:min(2.5cqw,calc(var(--hd)*0.0138))}
+#bulle{top:calc(var(--oy) + var(--hd)*0.254);height:calc(var(--hd)*0.068);z-index:7}
+#menu{padding:calc(var(--hd)*0.0025) 1.2cqw}#menu div{padding:calc(var(--hd)*0.0008) .7cqw}
+#vip{height:calc(var(--hd)*0.090)}
+#vip.mur{display:flex;flex-direction:column;gap:calc(var(--hd)*0.0025)}
+#vip.mur .titre{background:linear-gradient(90deg,#ffd23f,#ffb300)}
+#vip .legende{display:flex;align-items:center;gap:1.2cqw;justify-content:flex-start;text-align:left;padding:calc(var(--hd)*0.0012) 1.4cqw;flex:1 1 0}
+#vip .legende u{text-align:left;font-size:min(2.2cqw,calc(var(--hd)*0.0125));white-space:nowrap;flex:0 0 auto}
+#vip .legende small{color:#d8ccff;font-size:min(1.95cqw,calc(var(--hd)*0.011));line-height:1.05;white-space:nowrap;overflow:hidden}
+#vip .legende.premier{border-color:#ffd23f;background:#3a2a00e8}
+#vip .legende.premier u{color:#ffd23f;text-shadow:0 0 10px #ffb300aa}
+#abonnes{top:calc(var(--oy) + var(--hd)*0.306);min-height:calc(var(--hd)*0.056)}
+#cadeau{top:calc(var(--oy) + var(--hd)*0.306);min-height:calc(var(--hd)*0.056)}
+#cadeau span{min-height:calc(var(--hd)*0.056)}
+#tampon{top:calc(var(--oy) + var(--hd)*0.372)}
+#piste{left:2cqw;right:46cqw;bottom:calc(max(12cqh,calc(var(--sab) + var(--hd)*0.10)) + var(--hd)*0.064);height:calc(var(--hd)*0.164);z-index:4;display:flex;flex-direction:column;gap:calc(var(--hd)*0.0025);background:radial-gradient(circle at 50% 0%,#ff2d9540,transparent 55%),linear-gradient(165deg,#2a0a4de8,#12072ae8 60%,#3d0a5ee8);border:2px solid #ff2d95;border-radius:3cqw;padding:calc(var(--hd)*0.0035) 2cqw;box-shadow:0 0 24px #ff2d9555,0 8px 24px #000a;overflow:hidden}
+.pisteHaut{display:flex;flex-direction:column;align-items:center;line-height:1.08;text-align:center}
+#clubTitre{color:#ffd76a;font-weight:900;font-size:min(3.1cqw,calc(var(--hd)*0.017));white-space:nowrap;text-shadow:0 0 10px #ffb30088,0 1px 3px #000}
+#missionTexte{color:#c9f6ff;font-weight:800;font-size:min(2.35cqw,calc(var(--hd)*0.013));white-space:nowrap;text-shadow:0 1px 3px #000}
+.missionJauge{height:calc(var(--hd)*0.005);background:#ffffff2e;border-radius:99px;overflow:hidden}
+#missionBarre{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,#ff2d95,#ffd23f);transition:transform .4s}
+#danseurs{position:relative;flex:1 1 auto;min-height:calc(var(--hd)*0.052);display:flex;align-items:flex-end;justify-content:space-evenly;gap:1cqw;border-bottom:2px solid #ffd23f66;background:repeating-linear-gradient(90deg,#ffffff14 0 12.5%,transparent 12.5% 25%)}
+.danseur{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;flex:1 1 0}
+.danseur i{display:block;width:min(5.4cqw,calc(var(--hd)*0.030));height:calc(var(--hd)*0.040);flex:0 0 auto;background-image:url('visiteurs.webp?v=31');background-size:800% 100%;background-repeat:no-repeat;animation:dansePiste .55s ease-in-out infinite alternate;filter:drop-shadow(0 3px 4px #000a)}
+@keyframes dansePiste{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(calc(var(--hd)*-0.006)) rotate(2deg)}}
+.danseur span{max-width:100%;white-space:nowrap;overflow:hidden;font-weight:800;font-size:min(2cqw,calc(var(--hd)*0.0115));line-height:1.1;color:#fff;text-shadow:0 1px 3px #000;background:#0d0724b8;border-radius:99px;padding:0 .7cqw}
+.pistePlus{position:absolute;right:1cqw;top:0;background:#0d0724cc;border-radius:99px;padding:0 1.2cqw}
+.pisteVide,.pistePlus{align-self:center;color:#d8ccff;font-weight:700;font-size:min(2.5cqw,calc(var(--hd)*0.014));text-align:center;line-height:1.12}
+#fileInfo{position:static;display:flex;align-items:center;justify-content:space-between;gap:.4cqw 1.4cqw;flex-wrap:wrap;height:auto;background:none;border:0;box-shadow:none;padding:0;overflow:visible}
+#fileInfo .fileNombre{flex-direction:row;align-items:baseline;gap:1cqw}
+#fileInfo .fileNombre b{font-size:min(3.9cqw,calc(var(--hd)*0.021))}
+#fileInfo .fileNombre span{font-size:min(1.8cqw,calc(var(--hd)*0.0102))}
+#fileControle{font-size:min(1.95cqw,calc(var(--hd)*0.011));flex:0 0 auto}
+#entreesGratuites{font-size:min(2.2cqw,calc(var(--hd)*0.0125));flex:1 0 100%;text-align:center}
+#jackpot{left:5cqw;right:5cqw;top:calc(var(--oy) + var(--hd)*0.375);height:calc(var(--hd)*0.125);z-index:7;display:none;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--hd)*0.002);background:radial-gradient(circle,#ffd23f33,transparent 70%);text-align:center;pointer-events:none}
+#jackpot.visible{display:flex;animation:pop .35s ease-out}
+#jackpot small{color:#ffd76a;font-weight:900;font-size:min(4.6cqw,calc(var(--hd)*0.024));letter-spacing:.3cqw;text-shadow:0 0 16px #ffb300,0 2px 3px #000}
+#jackpot b{color:#fff;font-weight:900;font-size:min(9.5cqw,calc(var(--hd)*0.048));line-height:1.02;overflow-wrap:anywhere;text-shadow:0 0 22px #ff2d95,0 0 8px #ffd23f,0 3px 4px #000}
+#jackpot span{color:#3ddc84;font-weight:900;font-size:min(4.2cqw,calc(var(--hd)*0.022));text-shadow:0 0 14px #3ddc84aa,0 2px 3px #000}
+#cadre:has(#accueil) #piste,#cadre:has(#accueil) #jackpot{visibility:hidden}
+
+
+/* v31 : intérieur plein écran, piste géante, zones sûres TikTok */
+#aide{bottom:calc(max(16.5cqh,calc(var(--sab) + var(--hd)*0.135)))}
+#roue,#sortieSpectateur{bottom:calc(max(16.5cqh,calc(var(--sab) + var(--hd)*0.135)))}
+#rappel{bottom:calc(max(16.5cqh,calc(var(--sab) + var(--hd)*0.135)) + var(--hd)*0.0375)}
+#piste{left:2cqw;right:2cqw;bottom:calc(max(16.5cqh,calc(var(--sab) + var(--hd)*0.135)) + var(--hd)*0.067);height:auto}
+#boutonClub{position:absolute;z-index:5;right:2.5cqw;bottom:calc(max(16.5cqh,calc(var(--sab) + var(--hd)*0.135)) + var(--hd)*0.115);height:calc(var(--hd)*0.034);padding:0 3.4cqw;border-radius:99px;border:2px solid #ff2d95;background:linear-gradient(90deg,#7c1d9e,#b3127f);color:#fff;font-weight:900;font-size:min(3.4cqw,calc(var(--hd)*0.018));box-shadow:0 0 18px #ff2d9588}
+#cadre:has(#accueil) #boutonClub,#cadre:has(#accueil) #interieur{visibility:hidden}
+#interieur{position:absolute;inset:0;z-index:6;display:none;overflow:hidden;background:radial-gradient(circle at 50% 18%,#ff2d9545,transparent 42%),radial-gradient(circle at 12% 42%,#7c4dff40,transparent 38%),radial-gradient(circle at 88% 42%,#ffb30033,transparent 38%),linear-gradient(180deg,#1d0738 0%,#2a0a4d 34%,#12072a 68%,#1f0a33 100%)}
+#interieur.visible{display:block;animation:entreeClub .55s ease-out}
+@keyframes entreeClub{from{transform:scale(1.14);opacity:.35}to{transform:scale(1);opacity:1}}
+#interieurFond{position:absolute;inset:0;background:repeating-linear-gradient(90deg,#ffffff08 0 2px,transparent 2px 12.5%),repeating-linear-gradient(0deg,#ffffff06 0 2px,transparent 2px 9%);pointer-events:none}
+#interieurHaut{position:absolute;left:3cqw;right:24cqw;top:calc(var(--sat) + var(--hd)*0.012);display:flex;flex-direction:column;align-items:center;gap:calc(var(--hd)*0.002);text-align:center;z-index:3}
+#interieurEnseigne{font-weight:900;font-size:min(7.2cqw,calc(var(--hd)*0.036));letter-spacing:.28cqw;color:#ff4fd8;text-shadow:0 0 8px #ff2d95,0 0 24px #ff2d95cc,0 2px 3px #000;line-height:1}
+#interieurEnseigne .club{font-family:'Snell Roundhand','Brush Script MT',cursive;color:#ffd76a;font-size:1.18em;text-shadow:0 0 8px #ffb300,0 0 24px #ffb300cc,0 2px 3px #000}
+#interieurEnseigne .couronne{color:#ffd76a;font-size:.8em}
+#clubTitreGrand{color:#ffd76a;font-weight:900;font-size:min(4.6cqw,calc(var(--hd)*0.024));text-shadow:0 0 14px #ffb30088,0 2px 3px #000}
+#missionTexteGrand{color:#c9f6ff;font-weight:800;font-size:min(3cqw,calc(var(--hd)*0.0155));white-space:nowrap;text-shadow:0 1px 3px #000}
+#interieurHaut .missionJauge{width:82%;height:calc(var(--hd)*0.007)}
+#missionBarreGrand{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,#ff2d95,#ffd23f);transition:transform .4s}
+#boutonPorte{position:absolute;z-index:5;right:2.5cqw;top:calc(var(--sat) + var(--hd)*0.096);height:calc(var(--hd)*0.034);padding:0 3.2cqw;border-radius:99px;border:2px solid #6fe8ff88;background:linear-gradient(180deg,#1b2a6b,#10173f);color:#fff;font-weight:900;font-size:min(3.3cqw,calc(var(--hd)*0.0175))}
+#murGeant{position:absolute;left:3cqw;right:3cqw;top:calc(var(--sat) + var(--hd)*0.122);height:calc(var(--hd)*0.148);z-index:2;display:flex;flex-direction:column;gap:calc(var(--hd)*0.003);background:linear-gradient(165deg,#0d0724e8,#2a0a4de8);border:2px solid #ffd23f;border-radius:3.4cqw;padding:calc(var(--hd)*0.006) 3cqw;box-shadow:0 0 30px #ffb30055;overflow:hidden}
+#murGeant .murTitre{text-align:center;color:#ffd76a;font-weight:900;font-size:min(4.2cqw,calc(var(--hd)*0.022));letter-spacing:.1cqw;text-shadow:0 0 12px #ffb30099}
+#murGeant .legendeGeante{display:flex;align-items:center;gap:2cqw;flex:1 1 0;min-height:0;background:#ffffff12;border:1px solid #ffffff2e;border-radius:2.4cqw;padding:calc(var(--hd)*0.002) 2.4cqw}
+#murGeant .legendeGeante.premier{border-color:#ffd23f;background:#3a2a00d9}
+#murGeant .legendeGeante i{font-style:normal;font-size:min(4.4cqw,calc(var(--hd)*0.023))}
+#murGeant .legendeGeante b{flex:0 1 40%;font-size:min(3.1cqw,calc(var(--hd)*0.0165));word-break:break-word;color:#fff;font-size:min(3.5cqw,calc(var(--hd)*0.0185));overflow-wrap:anywhere;line-height:1.05}
+#murGeant .legendeGeante.premier b{color:#ffd23f;text-shadow:0 0 10px #ffb300aa}
+#murGeant .legendeGeante small{flex:1 1 auto;color:#e6dcff;font-size:min(3cqw,calc(var(--hd)*0.0158));line-height:1.12;overflow-wrap:anywhere}
+#murGeant .murVide{align-self:center;color:#d8ccff;font-weight:800;font-size:min(3.5cqw,calc(var(--hd)*0.018));text-align:center;line-height:1.25}
+#djBooth{position:absolute;left:16cqw;right:16cqw;top:calc(var(--sat) + var(--hd)*0.282);height:calc(var(--hd)*0.062);z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,#3d0a5ee8,#170a30f0);border:2px solid #ff2d95;border-radius:3cqw;box-shadow:0 0 26px #ff2d9566;line-height:1.12}
+#djBooth b{color:#ffd76a;font-size:min(4.4cqw,calc(var(--hd)*0.023));font-weight:900}
+#djEtat{color:#c9f6ff;font-size:min(3.1cqw,calc(var(--hd)*0.0165));font-weight:800;text-align:center;padding:0 2cqw}
+#bouleDisco{position:absolute;top:calc(var(--hd)*-0.030);font-size:min(8cqw,calc(var(--hd)*0.040));animation:disco 1.6s ease-in-out infinite alternate;filter:drop-shadow(0 0 14px #6fe8ff)}
+@keyframes disco{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+#pisteGeante{position:absolute;left:0;right:0;top:calc(var(--sat) + var(--hd)*0.352);bottom:calc(max(21.5cqh,calc(var(--sab) + var(--hd)*0.185)));z-index:2;background:linear-gradient(180deg,transparent,#ff2d9518 30%,#7c4dff22),repeating-linear-gradient(90deg,#ffffff1c 0 2px,transparent 2px 12.5%),repeating-linear-gradient(0deg,#ffd23f22 0 2px,transparent 2px 16.66%)}
+.rangee{position:absolute;left:1cqw;right:1cqw;display:flex;align-items:flex-end;justify-content:space-evenly;gap:.6cqw}
+.rangee.fond{bottom:64%;height:34%}.rangee.milieu{bottom:31%;height:36%}.rangee.devant{bottom:0;height:40%}
+.danseurGrand{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;flex:1 1 0;min-width:0;height:100%}
+.danseurGrand i{display:block;background-image:url('visiteurs.webp?v=31');background-size:800% 100%;background-repeat:no-repeat;animation:dansePiste .55s ease-in-out infinite alternate;filter:drop-shadow(0 5px 6px #000b)}
+.rangee.devant .danseurGrand i{width:min(13.5cqw,calc(var(--hd)*0.072));height:calc(var(--hd)*0.108)}
+.rangee.milieu .danseurGrand i{width:min(10.5cqw,calc(var(--hd)*0.056));height:calc(var(--hd)*0.084)}
+.rangee.fond .danseurGrand i{width:min(8cqw,calc(var(--hd)*0.043));height:calc(var(--hd)*0.064)}
+.danseurGrand span{max-width:100%;text-align:center;overflow-wrap:anywhere;font-weight:900;line-height:1.05;color:#fff;text-shadow:0 1px 3px #000;background:#0d0724d9;border:1px solid #ffffff33;border-radius:1.6cqw;padding:calc(var(--hd)*0.0012) .7cqw}
+.rangee.devant .danseurGrand span{font-size:min(3.1cqw,calc(var(--hd)*0.0165))}
+.rangee.milieu .danseurGrand span{font-size:min(2.7cqw,calc(var(--hd)*0.0145))}
+.rangee.fond .danseurGrand span{font-size:min(2.35cqw,calc(var(--hd)*0.0128))}
+.danseurGrand.nouveau span{border-color:#3ddc84;color:#b9ffd8;box-shadow:0 0 14px #3ddc8488}
+#pisteVideGrand{position:absolute;left:8cqw;right:8cqw;top:38%;display:none;text-align:center;color:#e6dcff;font-weight:900;font-size:min(4.4cqw,calc(var(--hd)*0.023));line-height:1.3;text-shadow:0 2px 6px #000}
+#pisteVideGrand.visible{display:block}
+#confettisInterieur{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+#confettisInterieur i{position:absolute;top:-4%;width:2cqw;height:3.2cqw;border-radius:.5cqw;animation:chuteConfetti linear forwards}
+@keyframes chuteConfetti{to{transform:translateY(112cqh) rotate(720deg);opacity:.15}}
+#interieur #jackpot{left:4cqw;right:4cqw;top:34%;height:auto;z-index:5;background:radial-gradient(circle,#ffd23f40,transparent 72%);border-radius:4cqw;padding:calc(var(--hd)*0.012) 2cqw}
+#interieurBas{position:absolute;left:6cqw;right:6cqw;bottom:calc(max(17.2cqh,calc(var(--sab) + var(--hd)*0.142)));z-index:3;text-align:center;color:#c9f6ff;font-weight:900;font-size:min(3.6cqw,calc(var(--hd)*0.019));text-shadow:0 2px 5px #000,0 0 12px #000}
+@media (prefers-reduced-motion:reduce){.danseurGrand i,#bouleDisco{animation:none}}
+
+
+#cadre.interieur-ouvert #roue,#cadre.interieur-ouvert #aide,#cadre.interieur-ouvert #rappel,#cadre.interieur-ouvert #piste,#cadre.interieur-ouvert #boutonClub,#cadre.interieur-ouvert #bulle,#cadre.interieur-ouvert #banniere,#cadre.interieur-ouvert #tampon{visibility:hidden}
+.danseurGrand i{transform-origin:50% 100%}
+.rangee.devant .danseurGrand i{animation:danseGrand .62s ease-in-out infinite alternate}
+.rangee.milieu .danseurGrand i{animation:danseGrand .62s ease-in-out infinite alternate-reverse}
+.rangee.fond .danseurGrand i{animation:danseGrand .72s ease-in-out infinite alternate}
+@keyframes danseGrand{from{transform:translateY(0) rotate(-3.2deg) scaleY(.985)}to{transform:translateY(calc(var(--hd)*-0.011)) rotate(3.2deg) scaleY(1.015)}}
+.danseurGrand::after{content:"";width:72%;height:calc(var(--hd)*0.009);border-radius:50%;background:radial-gradient(ellipse,#000c,transparent 70%);margin-top:calc(var(--hd)*-0.002)}
+
+
+#interieurFond{background:conic-gradient(from 200deg at 18% 30%,transparent 0deg,#ff2d9526 12deg,transparent 26deg),conic-gradient(from 140deg at 82% 30%,transparent 0deg,#6fe8ff22 12deg,transparent 26deg),radial-gradient(ellipse 90% 34% at 50% 88%,#ff2d9533,transparent 70%),repeating-linear-gradient(90deg,#ffffff08 0 2px,transparent 2px 12.5%),repeating-linear-gradient(0deg,#ffffff06 0 2px,transparent 2px 9%);animation:faisceaux 5s ease-in-out infinite alternate}
+@keyframes faisceaux{from{opacity:.75}to{opacity:1}}
+#bienvenueClub{position:absolute;left:5cqw;right:5cqw;top:calc(var(--sat) + var(--hd)*0.365);z-index:3;text-align:center;color:#b9ffd8;font-weight:900;font-size:min(5.2cqw,calc(var(--hd)*0.027));text-shadow:0 0 18px #3ddc84aa,0 2px 4px #000;overflow-wrap:anywhere}
+
+
+#murGeant{height:calc(var(--hd)*0.168)}
+#murGeant .legendeGeante{flex-wrap:wrap;align-content:center;row-gap:0}
+#murGeant .legendeGeante b{flex:1 1 auto}
+#murGeant .legendeGeante small{flex:1 0 100%;padding-left:calc(var(--hd)*0.030)}
+#djBooth{top:calc(var(--sat) + var(--hd)*0.300)}
+#pisteGeante{top:calc(var(--sat) + var(--hd)*0.370)}
+#bienvenueClub{top:calc(var(--sat) + var(--hd)*0.382)}
+
+
+#murGeant{height:calc(var(--hd)*0.205)}
+#murGeant .legendeGeante{flex:1 1 0;min-height:0;overflow:hidden}
+#murGeant .legendeGeante small{font-size:min(2.75cqw,calc(var(--hd)*0.0145));line-height:1.08}
+#djBooth{top:calc(var(--sat) + var(--hd)*0.338);height:calc(var(--hd)*0.054)}
+#pisteGeante{top:calc(var(--sat) + var(--hd)*0.400)}
+#bienvenueClub{top:calc(var(--sat) + var(--hd)*0.410)}
+
+#murGeant .legendeGeante small{font-size:min(2.5cqw,calc(var(--hd)*0.0132))}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
 @keyframes monte{from{opacity:0}}
 @keyframes frappe{from{transform:scale(3) rotate(-9deg);opacity:0}}
@@ -210,24 +344,51 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
 <div id="cadre">
   <canvas id="scene"></canvas>
   <div id="flash"></div>
-  <div class="calque" id="haut"><div id="titre">version 29</div></div>
+  <div class="calque" id="haut"><div id="titre">version 31</div></div>
   <button id="roue" aria-label="Réglages">⚙ RÉGLAGES</button>
   <button id="sortieSpectateur" aria-label="Quitter le mode spectateur et ouvrir les réglages">⚙ RÉGLAGES</button>
   <div class="calque" id="enseigne" aria-label="Le Paradis Club"><span class="couronne">♛</span>PARADIS<span class="club">Club</span></div>
   <div class="calque" id="compteurs">
-    <div style="border-color:#3ddc84"><b id="nOui" style="color:#5cf0a0">0</b><span>ENTRÉS</span></div>
+    <div style="border-color:#3ddc84"><b id="nOui" style="color:#5cf0a0">0</b><span>DANS CLUB</span></div>
     <div style="border-color:#ff4d66"><b id="nNon" style="color:#ff7a8c">0</b><span>RECALÉS</span></div>
     <div style="border-color:#ffb300"><b id="nBenne" style="color:#ffc533">0</b><span>BENNE</span></div>
     <div style="border-color:#7c4dff"><b id="nFile" style="color:#c2a8ff">0</b><span>FILE</span></div>
   </div>
-  <div class="calque" id="menu" aria-label="Cadeaux"><div class="menuTitre">🎁 CADEAUX</div><div>🌹 Rose = <b>PRIORITÉ dans la file</b></div><div>🍩 Donut · <b>Entrée VIP + danse</b></div><div>👑 Gros cadeau · <b>Toute la file entre</b></div><div>🎭 Mèmes du chat · <b>Marco danse</b></div></div>
+  <div class="calque" id="menu" aria-label="Cadeaux"><div class="menuTitre">🎁 CADEAUX</div><div>🌹 Rose = <b>PRIORITÉ file</b></div><div>🍩 Donut = <b>VIP + danse</b></div><div>👑 Gros = <b>toute la file entre</b></div><div>🎭 Mèmes = <b>Marco danse</b></div></div>
   <div class="calque" id="cadeau"></div>
   <div class="calque" id="vip"></div>
   <div class="calque" id="reactionMeme"></div>
-  <div class="calque" id="likes"><i></i><span><b class="coeur">❤️</b><span id="likesTexte">🎯 OBJECTIF 0 / 1000 → FÊTE 🎉</span></span></div>
+  <div class="calque" id="likes"><i></i><span><b class="coeur">❤️</b><span id="likesTexte">🎯 OBJECTIF 0/1000 → FÊTE</span></span></div>
   <div id="aide"><button id="comment" aria-expanded="false">❓ COMMENT JOUER ?</button></div>
   <div class="calque" id="rappel">💬 Dis à Marco pourquoi tu dois rentrer !</div>
-  <div class="calque" id="fileInfo" aria-live="polite"><div class="fileNombre"><b id="fileAttenteN">0</b><span>⏳ EN ATTENTE</span></div><div class="fileDetails"><div id="fileControle">🎯 0 AU CONTRÔLE</div><div id="entreesGratuites">🎟️ Entrées gratuites : 5/5</div></div></div>
+  <section class="calque" id="piste" aria-live="polite" aria-label="Intérieur du Paradis Club">
+    <div class="pisteHaut"><b id="clubTitre">🪩 0 DANS LE CLUB · 24 places</b><span id="missionTexte">🎯 Mission : 0/50 entrées → fête géante</span></div>
+    <div class="missionJauge"><i id="missionBarre"></i></div>
+    <div id="fileInfo"><div class="fileNombre"><b id="fileAttenteN">0</b><span>⏳ EN ATTENTE</span></div><div id="fileControle">🎯 0 AU CONTRÔLE</div><div id="entreesGratuites">🎟️ Entrées gratuites : 5/5</div></div>
+  </section>
+  <button id="boutonClub" aria-label="Voir l’intérieur du club en plein écran">🪩 CLUB</button>
+  <section id="interieur" aria-live="polite" aria-label="Intérieur plein écran du Paradis Club">
+    <div id="interieurFond"></div>
+    <header id="interieurHaut">
+      <div id="interieurEnseigne"><span class="couronne">♛</span>PARADIS<span class="club">Club</span></div>
+      <b id="clubTitreGrand">🪩 0 DANS LE CLUB · 24 places</b>
+      <span id="missionTexteGrand">🎯 Mission : 0/50 entrées → fête géante</span>
+      <div class="missionJauge"><i id="missionBarreGrand"></i></div>
+    </header>
+    <button id="boutonPorte" aria-label="Retourner à la porte">🚪 PORTE</button>
+    <div id="murGeant" aria-label="Mur des légendes"></div>
+    <div id="djBooth"><span id="bouleDisco">🪩</span><b>🎧 DJ PARADIS</b><span id="djEtat">La piste vous attend !</span></div>
+    <div id="pisteGeante">
+      <div class="rangee fond" id="rangeeFond"></div>
+      <div class="rangee milieu" id="rangeeMilieu"></div>
+      <div class="rangee devant" id="rangeeDevant"></div>
+      <div id="pisteVideGrand">La piste attend ses premiers danseurs…<br>Écris ta raison dans le chat !</div>
+    </div>
+    <div id="bienvenueClub"></div>
+    <div id="confettisInterieur"></div>
+    <div class="calque" id="jackpot" aria-live="polite"></div>
+    <footer id="interieurBas">💬 Écris ta raison dans le chat pour entrer dans le club !</footer>
+  </section>
   <section id="regles" aria-label="Règles du jeu">
     <header><span>COMMENT JOUER ?</span><button id="fermerRegles">✕ Fermer</button></header>
     <ol>
@@ -236,6 +397,10 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
       <li>Preuve demandée ? Réponds à sa question.</li>
       <li>Les cadeaux donnent des avantages.</li>
       <li>🎟️ Entrées gratuites limitées : elles se rechargent lentement, le jeu reste gratuit.</li>
+      <li>🪩 Accepté ? La caméra entre dans le club : tu danses sur la piste géante, pseudo affiché en entier.</li>
+      <li>🚪 Bouton CLUB : voir l’intérieur plein écran à tout moment. Un verdict reprend toujours la main.</li>
+      <li>👑 Meilleures raisons au mur des légendes. ⭐ habitué, 💎 VIP, 👑 légende.</li>
+      <li>🎯 Mission collective : 50 entrées = fête géante. 🎧 Le DJ lance des danses, tapote !</li>
     </ol>
     <div id="paliers">
       <div><b>🌹 Rose · 1 à 9 pièces</b>Rose = PRIORITÉ dans la file</div>
@@ -259,7 +424,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
     <button class="cmd fort" id="lancer" disabled>Chargement…</button>
   </div>
   <div id="panneau">
-    <div id="entetePanneau"><div class="etat" style="color:#ffd76a;font-weight:900;font-size:15px">Le Videur — version 29</div><div id="etatConnexion">Connexion TikTok : non connecté</div><div class="etat" id="etatDemarrage"></div></div>
+    <div id="entetePanneau"><div class="etat" style="color:#ffd76a;font-weight:900;font-size:15px">Le Videur — version 31</div><div id="etatConnexion">Connexion TikTok : non connecté</div><div class="etat" id="etatDemarrage"></div></div>
     <div class="grille">
       <button class="cmd" data-a="pause" id="bPause">⏸ Pause</button>
       <button class="cmd" data-a="passer">⏭ Passer</button>
@@ -284,6 +449,12 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
         <button class="cmd fort" data-a="gags">🎭 Voir les gags</button>
         <button class="cmd" data-a="likes">❤️ 300 likes</button>
         <button class="cmd" data-a="fauxAbo">👤 Faux abonné (test temporaire)</button>
+        <button class="cmd fort" data-a="pistePleine">🪩 Piste pleine (24)</button>
+        <button class="cmd" data-a="murLegendes">👑 Mur des légendes</button>
+        <button class="cmd" data-a="missionFete">🎯 Mission fête (50)</button>
+        <button class="cmd" data-a="jackpotTest">👑 Jackpot gros cadeau</button>
+        <button class="cmd" data-a="evenementDJ">🎧 Événement DJ</button>
+        <button class="cmd fort" data-a="interieurTest">🪩 Intérieur plein écran</button>
       </div>
     </details>
     <details><summary>😂 Mèmes du chat</summary>
@@ -370,6 +541,6 @@ setTimeout(function () {
   if (roue && panneau) roue.onclick = function () { panneau.classList.toggle('ouvert'); };
 }, 10000);
 </script>
-<script type="module" src="jeu.js?v=29"></script>
+<script type="module" src="jeu.js?v=31"></script>
 </body>
 </html>

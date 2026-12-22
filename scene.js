@@ -1,4 +1,4 @@
-// Scène animée « ultime » (version 29 : file visible étiquetée, zoom verdict tenu, applaudissements) : hybride propre inspiré des lives
+// Scène animée « ultime » (version 30 : intérieur visible, file visible étiquetée, zoom verdict tenu, applaudissements) : hybride propre inspiré des lives
 // concurrents (guichet du videur à droite avec boutons rouge/vert, visiteur
 // qui marche, pleure recalé, entre par la porte accepté, éjecté au ressort
 // refusé, caméra plan large / zoom verdict) SANS copier leur identité :
@@ -6,7 +6,7 @@
 // nos visiteurs bloc stylisés. Même API que la scène v21 : moteur, phrases,
 // mèmes, voix et sécurité inchangés. Cible iPhone 16 Pro Max, cadre 9:16,
 // zones sûres TikTok, long live, descente qualité auto.
-export const VERSION_SCENE = 17; // aligné sur l'import scene.js?v=17 de jeu.js
+export const VERSION_SCENE = 18; // aligné sur l'import scene.js?v=17 de jeu.js
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const borne = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -136,7 +136,7 @@ export function creerScene(canvas) {
   let bouton = null, boutonT = 0; // 'oui' | 'non' | 'preuve' : bouton guichet allumé
   const acteurs = new Set(), taches = new Set(), particules = [], emojisVolants = [];
   const gestionDanse = creerGestionDanse();
-  const videur = { cible: 'crois', humeur: 'neutre', parle: 0, phase: 0, poseAffichee: 'neutre', fondu: 1, posePrecedente: 'neutre' };
+  const videur = { cible: 'crois', humeur: 'neutre', parle: 0, phase: 0, poseAffichee: 'neutre', fondu: 1, posePrecedente: 'neutre', avance: 0, cibleAvance: 0 }; // v31 Marco approche au verdict
   let flash = null, marquage = null, benneEtat = null, disco = 0;
 
   function anime(duree, f) {
@@ -176,11 +176,18 @@ export function creerScene(canvas) {
     const dist = Math.hypot(x - x0, z - z0);
     p.sens = (x - x0) > 0 ? -1 : 1; // x monde croissant = vers la gauche écran
     p.cible = pose;
+    let pasPrecedent = 0;
     await anime(Math.max(.15, dist / Math.max(.2, vitesse)), k => {
       if (p.jeton !== jeton) return;
-      p.racine.position.x = x0 + (x - x0) * k;
-      p.racine.position.z = z0 + (z - z0) * k;
-      p.racine.position.y = Math.abs(Math.sin(k * Math.PI * Math.max(2, dist * 3))) * .05;
+      const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; // départ/arrivée doux, pas de glissement robotique
+      p.racine.position.x = x0 + (x - x0) * e;
+      p.racine.position.z = z0 + (z - z0) * e;
+      const pas = Math.floor(e * Math.max(2, dist * 3));
+      p.racine.position.y = Math.abs(Math.sin(e * Math.PI * Math.max(2, dist * 3))) * .045; // appuis au sol entre chaque pas
+      if (pose === 'marche' && pas !== pasPrecedent && niveauDegrade < 2) { // poussière de pas sur le tapis
+        pasPrecedent = pas;
+        particules.push({ x: p.racine.position.x, y: .04, z: p.racine.position.z + .25, vx: rnd(-.08,.08), vy: rnd(.08,.2), rot: 0, vr: 0, vie: .45, couleur: 'rgba(255,215,106,.55)', taille: .028 });
+      }
     });
     if (p.jeton === jeton) { p.racine.position.y = 0; if (p.cible === pose) p.cible = 'repos'; }
   }
@@ -216,23 +223,23 @@ export function creerScene(canvas) {
   /* ---------- API jeu (identique v21, caméra/boutons en plus) ---------- */
   const api = {
     arrivant, retirer, aller, attendre, anime, pluie,
-    placer(p, i, vitesse, prioritaire) { if (p) { p.rangFile = i; p.prioritaireFile = !!prioritaire; }
+    placer(p, i, vitesse, prioritaire, badge) { if (p) { p.rangFile = i; p.prioritaireFile = !!prioritaire; p.badgeStatut = badge || ''; }
       const [x, z] = FILE[Math.min(i, FILE.length - 1)]; return aller(p, x, z, vitesse, 'marche'); },
-    marquerFile(p, i, prioritaire) { if (p) { p.rangFile = i; p.prioritaireFile = !!prioritaire; } },
+    marquerFile(p, i, prioritaire, badge) { if (p) { p.rangFile = i; p.prioritaireFile = !!prioritaire; p.badgeStatut = badge || ''; } },
     applaudir(persos = [], duree = 4) { let n = 0;
       for (const p of persos || []) if (p) { p.applaudit = t + duree; envol('👏', 2, p.racine.position.x, 2.35, p.racine.position.z + .3, .3, 1.6, .24); n++; }
       return n; },
     async presenter(p, vitesse = 1) {
       videur.cible = 'crois'; videur.humeur = 'neutre'; bouton = null;
       if (p) p.rangFile = null; // au contrôle : plus de numéro de file
-      cameraArmee = performance.now(); camera(.42); // plan moyen : le premier avance vers Marco
+      cameraArmee = performance.now(); camera(.42); videur.cibleAvance = .55; // Marco s'avance vers le visiteur
       await aller(p, ...PLACE, 1.5 * vitesse, 'marche');
     },
-    reflechir(p) { videur.cible = 'reflechit'; videur.humeur = 'doute'; if (p) p.cible = 'repos'; if (performance.now() - cameraArmee < 25000) camera(.62); },
+    reflechir(p) { videur.cibleAvance = .85; videur.cible = 'reflechit'; videur.humeur = 'doute'; if (p) p.cible = 'repos'; if (performance.now() - cameraArmee < 25000) camera(.62); },
     parler(duree) { videur.parle = duree; },
     async accepter(p, style, vip) {
       const g = generationScene, perdu = () => g !== generationScene;
-      videur.cible = 'pouce'; videur.humeur = 'content'; allumerBouton('oui');
+      videur.cibleAvance = 1; videur.cible = 'pouce'; videur.humeur = 'content'; allumerBouton('oui');
       if (p) { p.humeur = 'content'; p.pleure = false; }
       camera(.82); // zoom verdict tenu pendant l'entrée par la porte
       await attendre(.45); if (perdu() || !p) return;
@@ -246,11 +253,11 @@ export function creerScene(canvas) {
       await aller(p, PORTE_X, -2.35, 2, geste === 'moonwalk' ? 'moonwalk' : 'danse');
       if (perdu()) return;
       retirer(p); porteOuverte.v = 0; videur.cible = 'crois'; videur.humeur = 'neutre';
-      bouton = null; planVise = 0; // retour plan large
+      bouton = null; planVise = 0; videur.cibleAvance = 0; // retour plan large, Marco recule à sa place
     },
     async refuser(p, style) {
       const g = generationScene, perdu = () => g !== generationScene;
-      videur.cible = 'stop'; videur.humeur = 'fache'; allumerBouton('non'); secousse = .35;
+      videur.cibleAvance = 1; videur.cible = 'stop'; videur.humeur = 'fache'; allumerBouton('non'); secousse = .35;
       if (p) p.humeur = 'surpris';
       camera(.82);
       await attendre(.5); if (perdu() || !p) return;
@@ -295,7 +302,7 @@ export function creerScene(canvas) {
         }
       }
       retirer(p); videur.cible = 'crois'; videur.humeur = 'neutre';
-      bouton = null; planVise = 0;
+      bouton = null; planVise = 0; videur.cibleAvance = 0;
     },
     async demanderPreuve(p) {
       videur.cible = 'preuve'; videur.humeur = 'doute'; allumerBouton('preuve');
@@ -579,10 +586,10 @@ export function creerScene(canvas) {
     halo.addColorStop(0, 'rgba(255,45,149,.20)'); halo.addColorStop(1, 'rgba(255,45,149,0)');
     ctx.fillStyle = halo; ctx.fillRect(W * .42, H * .26, W * .58, H * .60);
     // Ombre de contact sous les chaussures : large, sombre, sur le tapis.
-    ellipse(W * .695, H * .926, W * .150, H * .014, 'rgba(255,45,149,.30)'); // reflet néon sur le tapis
-    ellipse(W * .70, H * .920, W * .155, H * .017, '#000000', .66);
-    ellipse(W * .695, H * .918, W * .105, H * .011, '#000000', .72);
-    ellipse(W * .695, H * .917, W * .060, H * .007, '#000000', .78);
+    ellipse(W * (.695 - videur.avance * .045), H * .926, W * .150, H * .014, 'rgba(255,45,149,.30)'); // reflet néon sur le tapis
+    ellipse(W * (.70 - videur.avance * .045), H * .920, W * .155, H * .017, '#000000', .66);
+    ellipse(W * (.695 - videur.avance * .045), H * .918, W * .105, H * .011, '#000000', .72);
+    ellipse(W * (.695 - videur.avance * .045), H * .917, W * .060, H * .007, '#000000', .78);
     ctx.restore();
   }
   function dessinerAmpoules(t) {}
@@ -594,9 +601,10 @@ export function creerScene(canvas) {
     const respiration = Math.sin(t * 1.7) * H * .0022;
     const rebond = danse ? Math.abs(Math.sin((t + videur.phase) * 7.4)) * H * .030 : 0;
     const parle = videur.parle > 0 ? Math.abs(Math.sin(t * 15)) * H * .0035 : 0;
-    const hauteur = H * .485;
+    videur.avance += (videur.cibleAvance - videur.avance) * .045; // approche fluide, pieds au sol
+    const hauteur = H * .485 * (1 + videur.avance * .055);
     const bas = H * GUICHET.bas - rebond; // pieds au sol (rebond seulement en danse)
-    const centreX = W * GUICHET.centre + (danse ? Math.sin((t + videur.phase) * 7.4) * W * .014 : Math.sin(t * .5) * W * .003);
+    const centreX = W * (GUICHET.centre - videur.avance * .045) + (danse ? Math.sin((t + videur.phase) * 7.4) * W * .014 : Math.sin(t * .5) * W * .003);
     const inclinaison = danse ? Math.sin((t + videur.phase) * 7.4) * .06 : Math.sin(t * .43) * .009;
     const dessiner = (nom, alpha) => {
       const im = images['marco-' + nom];
@@ -676,7 +684,7 @@ export function creerScene(canvas) {
     const rang = (p.rangFile === null || p.rangFile === undefined) ? null : p.rangFile;
     if (rang === null && p.racine.position.z < .7) return;
     const pseudo = '@' + p.nom.slice(0, 16);
-    const texte = rang === null ? pseudo : (p.prioritaireFile ? '🌹 ' : '') + pseudo;
+    const texte = (p.badgeStatut ? p.badgeStatut + ' ' : '') + (rang === null ? pseudo : (p.prioritaireFile ? '🌹 ' : '') + pseudo);
     let taille = Math.max(11, h * (rang === null ? .044 : .052));
     ctx.font = `800 ${taille}px system-ui, sans-serif`;
     const badge = rang === null ? 0 : taille * 1.55;
@@ -692,7 +700,7 @@ export function creerScene(canvas) {
     const echelleCam = 1.01 + plan * .17;
     const xVis = W * (.50 + plan * .055) - W * .5 / echelleCam;
     const lx = borne(pr.x - tw / 2, xVis + W * .008, xVis + W / echelleCam - tw - W * .008);
-    const ly = rang !== null ? H * (.505 - rang * .031)
+    const ly = rang !== null ? H * (.522 - rang * .029)
       : Math.max(H * .345, ySol - h * 1.10 - th);
     ctx.save(); ctx.globalAlpha = alpha;
     if (p.prioritaireFile && rang !== null) {

@@ -1,7 +1,7 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
-const VERSION_JEU = 29; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
-import { creerScene } from './scene.js?v=17';
-import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=15';
+const VERSION_JEU = 31; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
+import { creerScene } from './scene.js?v=18';
+import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=16';
 import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=16';
 
 const $ = id => document.getElementById(id);
@@ -117,6 +117,226 @@ function noterSecurite(k) {
 }
 const estSecuriteRecente = k => Date.now() - (securiteRecente.get(k) || 0) < 600000;
 let courant = null, pause = false, pauseDebut = 0, lance = false, generation = 0;
+/* ---------- v30 : intérieur visible, mur des légendes, statuts,
+   missions collectives, événement DJ, jackpot ----------
+   La piste est un vrai état : seuls les acceptés y entrent, avec pseudo
+   et badge de statut, elle se remplit jusqu'à capacité puis fête et
+   réouverture. Le mur garde les meilleures raisons de la soirée. */
+// V30-CLUB-DEBUT
+const CAPACITE_CLUB = 24, MISSION_ENTREES = 50, DJ_LIKES = 100, DJ_DUREE_MS = 30000;
+function statutPour(entrees, pieces) {
+  if (entrees >= 10 || pieces >= 500) return { id: 'legende', badge: '👑', nom: 'Légende' };
+  if (entrees >= 3 || pieces >= 50) return { id: 'vip', badge: '💎', nom: 'VIP' };
+  if (entrees >= 1) return { id: 'habitue', badge: '⭐', nom: 'Habitué' };
+  return { id: 'nouveau', badge: '', nom: 'Nouveau' };
+}
+function scoreRaison(message, bonus = 0) {
+  const m = String(message || '').trim();
+  const mots = m.split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(10 + Math.min(30, m.length / 2) + Math.min(20, mots * 2) + bonus));
+}
+function creerClub({ capacite = CAPACITE_CLUB, missionObjectif = MISSION_ENTREES } = {}) {
+  let piste = [], mur = [], mission = 0, objectif = missionObjectif, missionsReussies = 0;
+  let dj = null, dernierDJ = Date.now(); // premier DJ auto après ~10 min, pas dès l'ouverture
+  return {
+    entrer({ nom, k, badge = '', raison = '', score = 0 }) {
+      const deja = piste.find(x => x.k === k);
+      if (deja) { deja.badge = badge || deja.badge; }
+      else if (piste.length < capacite) piste.push({ nom, k, badge, depuis: Date.now() }); // plein : mission/mur comptent, piste plafonnée
+      if (raison) {
+        mur = mur.filter(x => x.k !== k);
+        mur.push({ nom, k, badge, raison: String(raison).slice(0, 70), score });
+        mur.sort((a, b) => b.score - a.score);
+        mur = mur.slice(0, 5);
+      }
+      mission++;
+      const missionReussie = mission >= objectif;
+      if (missionReussie) { missionsReussies++; mission = 0; objectif += 25; }
+      return { plein: piste.length >= capacite, missionReussie, dansClub: piste.length };
+    },
+    rouvrir() { piste = []; },
+    demarrerDJ(maintenant = Date.now(), likesRequis = DJ_LIKES, dureeMs = DJ_DUREE_MS) {
+      if (dj) return null;
+      dj = { debut: maintenant, fin: maintenant + dureeMs, likes: 0, requis: likesRequis };
+      dernierDJ = maintenant;
+      return { ...dj };
+    },
+    noterLikes(n, maintenant = Date.now()) {
+      if (!dj) return null;
+      if (maintenant > dj.fin) { const echec = { ...dj, reussi: false }; dj = null; return echec; }
+      dj.likes += Math.max(0, Math.floor(n || 0));
+      if (dj.likes >= dj.requis) { const reussi = { ...dj, reussi: true }; dj = null; return reussi; }
+      return { ...dj, reussi: null };
+    },
+    etatDJ(maintenant = Date.now()) {
+      if (dj && maintenant > dj.fin) { const echec = { ...dj, reussi: false }; dj = null; return echec; }
+      return dj ? { ...dj, reussi: null } : null;
+    },
+    get dernierDJ() { return dernierDJ; },
+    raz() { piste = []; mur = []; mission = 0; objectif = missionObjectif; missionsReussies = 0; dj = null; dernierDJ = Date.now(); },
+    etat() {
+      return { piste: piste.map(x => ({ ...x })), mur: mur.map(x => ({ ...x })),
+        dansClub: piste.length, capacite, places: Math.max(0, capacite - piste.length),
+        mission, objectif, missionsReussies, dj: dj ? { ...dj } : null };
+    },
+  };
+}
+// V30-CLUB-FIN
+const club = creerClub();
+const statutSpectateur = (k, vipGift = false) => {
+  const s = statutPour(stats.habitues[k] || 0, stats.donateurs[k] || 0);
+  if (vipGift && s.id === 'nouveau') return { id: 'vip', badge: '💎', nom: 'VIP' };
+  if (vipGift && s.id === 'habitue') return { id: 'vip', badge: '💎', nom: 'VIP' };
+  return s;
+};
+let signaturePiste = '', minuteurReouverture = 0, minuteurJackpot = 0;
+let minuteurInterieur = 0, dernierApercuInterieur = 0, dernierEntreK = '';
+function confettisInterieur(n = 70) {
+  const z = $('confettisInterieur'); if (!z) return;
+  const couleurs = ['#ff2d95', '#ffd23f', '#3ddc84', '#6fe8ff', '#c2a8ff'];
+  const morceaux = [];
+  for (let i = 0; i < n; i++) {
+    const c = el('i');
+    c.style.left = (Math.random() * 98) + '%';
+    c.style.background = couleurs[i % couleurs.length];
+    c.style.animationDuration = (2.2 + Math.random() * 1.8) + 's';
+    c.style.animationDelay = (Math.random() * .5) + 's';
+    morceaux.push(c);
+  }
+  z.replaceChildren(...morceaux);
+  setTimeout(() => { if (z.firstChild === morceaux[0]) z.replaceChildren(); }, 5200);
+}
+function montrerInterieur(duree = 3800) {
+  if (!lance || pause || $('panneau')?.classList.contains('ouvert')) return false;
+  const z = $('interieur'); if (!z) return false;
+  signaturePiste = ''; majPiste();
+  z.classList.add('visible'); $('cadre').classList.add('interieur-ouvert');
+  dernierApercuInterieur = Date.now();
+  clearTimeout(minuteurInterieur);
+  if (duree > 0) minuteurInterieur = setTimeout(cacherInterieur, duree);
+  return true;
+}
+function cacherInterieur() {
+  clearTimeout(minuteurInterieur);
+  $('interieur')?.classList.remove('visible'); $('cadre')?.classList.remove('interieur-ouvert');
+}
+const interieurVisible = () => !!$('interieur')?.classList.contains('visible');
+function majPiste() {
+  const zone = $('piste'); if (!zone) return;
+  const e = club.etat();
+  const signature = JSON.stringify([e.piste.map(x => x.k + x.badge), e.mur.map(x => x.k + x.score),
+    e.mission, e.objectif, e.dj ? [e.dj.likes, e.dj.requis] : null, dernierEntreK]);
+  if (signature === signaturePiste) return;
+  signaturePiste = signature;
+  const titre = `🪩 ${e.dansClub} DANS LE CLUB · ${e.places} place${e.places > 1 ? 's' : ''}`;
+  const mission = e.dj
+    ? `🎧 DJ : tapotez ! ${Math.min(e.dj.likes, e.dj.requis)}/${e.dj.requis} likes`
+    : `🎯 Mission : ${e.mission}/${e.objectif} entrées → fête géante`;
+  const jauge = 'scaleX(' + Math.min(1, e.dj ? e.dj.likes / e.dj.requis : e.mission / e.objectif) + ')';
+  $('clubTitre').textContent = titre;
+  $('missionTexte').textContent = mission;
+  $('missionBarre').style.transform = jauge;
+  if ($('clubTitreGrand')) $('clubTitreGrand').textContent = titre;
+  if ($('missionTexteGrand')) $('missionTexteGrand').textContent = mission;
+  if ($('missionBarreGrand')) $('missionBarreGrand').style.transform = jauge;
+  if ($('djEtat')) $('djEtat').textContent = e.dj
+    ? `Tapotez ! ${Math.min(e.dj.likes, e.dj.requis)}/${e.dj.requis} likes → danse générale`
+    : e.dansClub ? 'Tout le monde danse !' : 'La piste vous attend !';
+  // v31 : tous les entrés visibles, pseudos entiers. Les plus récents
+  // devant en grand, les anciens en fond plus petits mais visibles.
+  const devant = e.piste.slice(-6), milieu = e.piste.slice(-14, -6), fond = e.piste.slice(0, -14);
+  const remplir = (id, liste) => {
+    const zoneR = $(id); if (!zoneR) return;
+    zoneR.replaceChildren(...liste.map(x => {
+      const d = el('div', 'danseurGrand' + (x.k === dernierEntreK ? ' nouveau' : ''));
+      const img = el('i');
+      let h = 0; for (const c of x.k) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+      img.style.backgroundPosition = (h % 8) * (100 / 7) + '% 0';
+      img.style.animationDelay = ((h % 10) * .09) + 's';
+      d.append(img, el('span', '', (x.badge ? x.badge + ' ' : '') + '@' + x.nom));
+      return d;
+    }));
+  };
+  remplir('rangeeDevant', devant); remplir('rangeeMilieu', milieu); remplir('rangeeFond', fond);
+  $('pisteVideGrand')?.classList.toggle('visible', !e.piste.length);
+  const nouveau = e.piste.find(x => x.k === dernierEntreK);
+  if ($('bienvenueClub')) $('bienvenueClub').textContent = nouveau && e.piste.length <= 8 ? '🎉 BIENVENUE @' + nouveau.nom + ' !' : '';
+  // Mur géant de l'intérieur : pseudos et raisons entiers, jamais alterné.
+  const mur = $('murGeant');
+  if (mur) {
+    const lignes = [el('div', 'murTitre', '👑 MUR DES LÉGENDES')];
+    if (!e.mur.length) lignes.push(el('div', 'murVide', 'La meilleure raison de la soirée sera affichée ici en géant !'));
+    e.mur.slice(0, 3).forEach((x, i) => {
+      const d = el('div', 'legendeGeante' + (i === 0 ? ' premier' : ''));
+      d.append(el('i', '', ['🥇', '🥈', '🥉'][i]),
+        el('b', '', (x.badge ? x.badge + ' ' : '') + '@' + x.nom),
+        el('small', '', '« ' + x.raison + ' »'));
+      lignes.push(d);
+    });
+    mur.replaceChildren(...lignes);
+  }
+}
+function feteClub(texte, phrase) {
+  montrerInterieur(6000); confettisInterieur(90);
+  try { scene.feteGenerale(8); scene.pluie(220, .2, 3.8, .6); scene.applaudir(file.filter(v => v.perso && !visiteurSecurite(v)).map(v => v.perso), 5); } catch {}
+  danserFete(6);
+  banniere(texte, '#ffd23f');
+  if (phrase) { bulle(phrase, null, 4500, true); dire(phrase, 1, false, false, PRIO.cadeau); }
+}
+function enregistrerEntreeClub(v, bonusScore = 0) {
+  if (!v || v._clubEntre || visiteurSecurite(v) || contenuHaineux(v.nom)) return null;
+  v._clubEntre = true;
+  const statut = statutSpectateur(v.k, !!v.vip);
+  const raison = !v.masque && !contenuHaineux(v.message) ? v.message : '';
+  const res = club.entrer({ nom: nomSur(v.nom), k: v.k, badge: statut.badge,
+    raison, score: raison ? scoreRaison(raison, bonusScore + (v.vip ? 15 : 0)) : 0 });
+  dernierEntreK = v.k;
+  signaturePiste = ''; majPiste(); signatureCompteurs = ''; compteurs();
+  if (res.missionReussie)
+    setTimeout(() => feteClub('MISSION RÉUSSIE : FÊTE GÉANTE !',
+      'Mission réussie, la famille ! Le DJ monte le son, tout le monde danse !'), 1200);
+  if (res.plein) {
+    setTimeout(() => feteClub('CLUB COMPLET : C’EST LA FÊTE !',
+      'Club complet ! On danse un coup, et on rouvre les portes !'), res.missionReussie ? 3500 : 1200);
+    clearTimeout(minuteurReouverture);
+    minuteurReouverture = setTimeout(() => { club.rouvrir(); signaturePiste = ''; majPiste();
+      banniere('NOUVELLE SOIRÉE : LA PISTE ROUVRE !', '#3ddc84'); }, 7000);
+  }
+  return res;
+}
+function afficherJackpot(nom) {
+  const z = $('jackpot'); if (!z || contenuHaineux(nom)) return;
+  $('panneau')?.classList.remove('ouvert'); // le jackpot intérieur prend l'écran
+  banniere(''); // le jackpot prend le centre, rien d'autre par-dessus
+  z.replaceChildren(el('small', '', '👑 JACKPOT 👑'), el('b', '', '@' + nomSur(nom)),
+    el('span', '', 'TOURNÉE GÉNÉRALE !'));
+  montrerInterieur(5500); confettisInterieur(110);
+  z.classList.remove('visible'); void z.offsetWidth; z.classList.add('visible');
+  try { scene.pluie(260, .2, 4, .6); scene.feteGenerale(8); } catch {}
+  clearTimeout(minuteurJackpot);
+  minuteurJackpot = setTimeout(() => z.classList.remove('visible'), 4500);
+}
+function demarrerEvenementDJ() {
+  if (!lance || pause || !club.etat().dansClub) return false;
+  const dj = club.demarrerDJ(); if (!dj) return false;
+  signaturePiste = ''; majPiste(); montrerInterieur(5000);
+  banniere('🎧 LE DJ MET UN SON : TAPOTEZ !', '#6fe8ff');
+  bulle('Le DJ met un son ! Tapotez fort, si on atteint l’objectif, danse générale !', null, 4500, true);
+  dire('Le DJ met un son ! Tapotez fort, danse générale si on atteint l’objectif !', 1, false, false, PRIO.cadeau);
+  return true;
+}
+setInterval(() => { // événement DJ périodique + expiration, sans bloquer les verdicts
+  if (!lance || pause) return;
+  const avant = club.etat().dj;
+  const etat = club.etatDJ();
+  if (avant && etat && etat.reussi === false) {
+    signaturePiste = ''; majPiste();
+    bulle('Le DJ range son son… tapotez plus fort la prochaine fois !', null, 3500, true);
+  } else if (avant) { signaturePiste = ''; majPiste(); }
+  if (!club.etat().dj && club.etat().dansClub > 0 && Date.now() - club.dernierDJ > 600000)
+    demarrerEvenementDJ();
+}, 5000);
+
 // Mode dégradé sans 3D (WebGL refusé…) : même API, animations raccourcies,
 // le jeu logique, le panneau et les verdicts continuent de fonctionner.
 function sceneDegradee() {
@@ -327,8 +547,8 @@ function affichageLikes(likes, palier = 1000) {
   const dans = plein ? palier : total % palier;
   const objectif = plein ? total + palier : (Math.floor(total / palier) + 1) * palier;
   return { dans, objectif, plein, largeur: dans / palier * 100,
-    texte: plein ? `🎉 FÊTE ! ${palier} / ${palier} · prochain objectif : ${objectif}`
-                 : `🎯 OBJECTIF ${dans} / ${palier} → FÊTE 🎉` };
+    texte: plein ? `🎉 FÊTE ${palier}/${palier} → objectif ${objectif}`
+                 : `🎯 OBJECTIF ${dans}/${palier} → FÊTE` };
 }
 // Série de cadeaux TikTok : compteur cumulé seulement si type 1 ET groupId
 // présent ; sinon chaque envoi compte pour lui-même. Éviction FIFO unitaire.
@@ -761,7 +981,10 @@ function carte(v, d, attente) {
   $('consigne').style.display = v ? 'none' : '';
   if (!v) { c.style.display = 'none'; return; }
   c.className = 'calque ' + (d || ''); c.style.display = 'block'; c.style.visibility = '';
-  c.querySelector('b').textContent = (stats.donateurs[v.k || v.nom.toLowerCase()] ? '💎 ' : '') + '@' + nomSur(v.nom) + (v.vip && !contenuHaineux(v.message) && !contenuHaineux(v.avant) ? '  ⭐ VIP' : '');
+  const statutCarte = statutSpectateur(v.k || v.nom.toLowerCase(), !!v.vip);
+  c.querySelector('b').textContent = (statutCarte.badge ? statutCarte.badge + ' ' : '') + '@' + nomSur(v.nom) +
+    (statutCarte.id !== 'nouveau' ? ' · ' + statutCarte.nom : '') +
+    (v.vip && !contenuHaineux(v.message) && !contenuHaineux(v.avant) ? '  ⭐ VIP' : '');
   const ph = $('photo'), jetonPhoto = ++carte.jetonPhoto;
   ph.style.backgroundImage = ''; ph.textContent = premierGrapheme(nomSur(v.nom)).toUpperCase();
   if (v.photo) {
@@ -791,17 +1014,32 @@ function compteurs() {
   if (trancheEuler) { domEulerEnAttente = true; return; }
   evincerFaibles(stats.habitues, stats.habituesNoms);
   evincerFaibles(stats.donateurs, stats.donateursNoms);
-  const dons = classementDons && Object.keys(stats.donateurs).length > 0;
+  const mur = club.etat().mur;
+  const modeMur = classementMode === 2 && mur.length > 0;
+  const dons = !modeMur && classementDons && Object.keys(stats.donateurs).length > 0;
   const noms = dons ? stats.donateursNoms : stats.habituesNoms;
   const top = Object.entries(dons ? stats.donateurs : stats.habitues).sort((a, b) => b[1] - a[1]).slice(0, 3)
     .map(([cle, n]) => [nomSur(noms?.[cle] || cle), n]);
-  const signature = JSON.stringify([stats.oui, stats.non, stats.benne, stats.messages, stats.cadeaux,
-    stats.pieces, stats.ignores, stats.expires, stats.annoncesPerdues, dons, top]);
+  const signature = JSON.stringify([club.etat().dansClub, stats.oui, stats.non, stats.benne, stats.messages, stats.cadeaux,
+    stats.pieces, stats.ignores, stats.expires, stats.annoncesPerdues, dons, top, modeMur,
+    modeMur ? mur.map(x => [x.k, x.score]) : null]);
   if (signature !== signatureCompteurs) {
     signatureCompteurs = signature;
-    $('nOui').textContent = stats.oui; $('nNon').textContent = stats.non; $('nBenne').textContent = stats.benne;
+    $('nOui').textContent = club.etat().dansClub; // v31 compteur unique synchronisé $('nNon').textContent = stats.non; $('nBenne').textContent = stats.benne;
     $('vip').classList.toggle('dons', dons);
-    $('vip').replaceChildren(el('div', 'titre', dons ? 'TOP 💎\nCADEAUX' : 'TOP 🏆\nENTRÉES'), ...[0, 1, 2].map(i => {
+    $('vip').classList.toggle('mur', modeMur);
+    if (modeMur) { // v30 : mur des légendes, meilleures raisons, 1er pseudo doré
+      const lignes = [el('div', 'titre', '👑 MUR DES LÉGENDES')];
+      mur.slice(0, 3).forEach((x, i) => {
+        const d = el('div', 'legende' + (i === 0 ? ' premier' : ''));
+        d.append(el('i', '', ['🥇', '🥈', '🥉'][i]),
+          el('u', '', (x.badge ? x.badge + ' ' : '') + '@' + court(x.nom, 10)),
+          el('small', '', '« ' + court(x.raison, 22) + ' »'));
+        lignes.push(d);
+      });
+      while (lignes.length < 4) lignes.push(el('div', 'legende', ''));
+      $('vip').replaceChildren(...lignes);
+    } else $('vip').replaceChildren(el('div', 'titre', dons ? 'TOP 💎\nCADEAUX' : 'TOP 🏆\nENTRÉES'), ...[0, 1, 2].map(i => {
       const [n, score] = top[i] || ['à prendre', ''], d = el('div');
       d.append(el('i', '', ['🥇', '🥈', '🥉'][i]), el('b', '', String(score)), el('u', '', court(n, 18))); return d;
     }));
@@ -826,15 +1064,18 @@ function majAttente() {
     for (let t = lignes.length > 2 ? 2.6 : lignes.length > 1 ? 3 : 3.6; t >= 1.7; t -= .25) { q.style.fontSize = t + 'cqw'; if (q.scrollHeight <= q.clientHeight + 1) break; }
 }
 
-let classementDons = false;
+let classementDons = false, classementMode = 0; // v30 : 0 entrées, 1 cadeaux, 2 mur des légendes
 // V20 (proposition 3) : le panneau CADEAUX est permanent en bas à droite,
 // aucun réglage ne le masque. Le classement a sa propre bande à droite et
 // alterne entrées/cadeaux toutes les 8 s ; le réglage cMenu ne peut masquer
 // que ce classement, jamais les informations des dons.
 function majBande() { $('cadre').classList.toggle('sans-classement', !cfg.menu); }
 setInterval(() => {
-  if (Object.keys(stats.donateurs).length) classementDons = !classementDons;
-  compteurs();
+  classementMode = (classementMode + 1) % 3;
+  if (classementMode === 1 && !Object.keys(stats.donateurs).length) classementMode = 2;
+  if (classementMode === 2 && !club.etat().mur.length) classementMode = 0;
+  classementDons = classementMode === 1;
+  signatureCompteurs = ''; compteurs();
 }, 8000);
 function eclair(couleur) {
   const f = $('flash'); f.classList.remove('on'); void f.offsetWidth;
@@ -860,8 +1101,9 @@ function ranger() {
       if (i < VISIBLES) {
         if (!v.perso) { v.perso = scene.arrivant(nomSur(v.nom)); v.rang = -1; }
         const prioritaire = !!(v.prioritaire || v.vip || v.reponse);
-        if (v.rang !== i) { v.rang = i; scene.placer(v.perso, i, 1.8, prioritaire); }
-        else if (scene.marquerFile) scene.marquerFile(v.perso, i, prioritaire); // 🌹 priorité visible dès la rose
+        const badge = statutSpectateur(v.k, !!v.vip).badge; // v30 : ⭐ habitué 💎 VIP 👑 légende
+        if (v.rang !== i) { v.rang = i; scene.placer(v.perso, i, 1.8 - Math.min(.7, i * .14), prioritaire, badge) /* v31 cascade pas à pas */; }
+        else if (scene.marquerFile) scene.marquerFile(v.perso, i, prioritaire, badge); // 🌹 priorité visible dès la rose
       } else if (v.perso) { scene.retirer(v.perso); v.perso = null; }
     } catch { /* scène en erreur : le visiteur reste en file, sans personnage */ }
   });
@@ -873,7 +1115,7 @@ const grossier = m => analyserMessage(m).masque;
 function analyserMessage(m) {
   const haine = contenuHaineux(m); // pré-contrôle avant affichage, voix, Groq, mème, danse
   const local = jugerLocal(m);
-  const masque = haine || masqueRapide(m) || !!local.masque;
+  const masque = haine || masqueRapide(m) || !!local.masque || ['danger', 'menace'].includes(local.intention); // v30 (Mehdi) : « je veux me bagarrer » libre, lu et recalé avec humour ; religion/origines/génocide/mort/sexualité hardcore/orientation/jugement restent masqués
   const grave = haine || !!verdictSecurite(m) ||
     ['danger', 'bagarre', 'ivre', 'mineur', 'detresse'].includes(local.intention);
   const sensible = grave || masque ||
@@ -1291,7 +1533,7 @@ async function servir() {
   if (!file.length) { ranger(); return; }
   const choix = choisirProchain(file, prioritairesConsecutifs);
   prioritairesConsecutifs = choix.consecutifs;
-  const g = generation, v = courant = file.splice(choix.index, 1)[0]; majFileInfo();
+  const g = generation, v = courant = file.splice(choix.index, 1)[0]; majFileInfo(); cacherInterieur(); // v31 verdict prioritaire
   let erreurServir = false;
   try {
   const vite = file.length > 8 ? 1.8 : file.length > 3 ? 1.3 : 1, foule = file.length > 6;
@@ -1321,8 +1563,9 @@ async function servir() {
   await attendreSiPause(g); if (perdu()) return;
   const fois = passages.get(v.k) || 0;
   passages.set(v.k, fois + 1); if (passages.size > 2000) passages.clear();
-  if (fois > 0 && !d.securite && !d.delicat && !d.masque && !contenuHaineux(v.nom))
-    d = { ...d, replique: phraseMarco(dernierVerdict.get(v.k) === 'non' ? 'retourRecale' : 'habitue', nomSur(v.nom)) + ' ' + d.replique };
+  const statutV = statutSpectateur(v.k, !!v.vip);
+  if ((fois > 0 || statutV.id !== 'nouveau') && !d.securite && !d.delicat && !d.masque && !contenuHaineux(v.nom))
+    d = { ...d, replique: phraseMarco(dernierVerdict.get(v.k) === 'non' && fois > 0 ? 'retourRecale' : 'habitue', nomSur(v.nom)) + ' ' + d.replique };
   dernierVerdict.set(v.k, d.d); if (dernierVerdict.size > 2000) dernierVerdict.clear();
   vus.set(v.k, Date.now()); if (vus.size > 2000) vus.clear();
   let replique = d.replique;
@@ -1351,7 +1594,9 @@ async function servir() {
     stats.habitues[v.k] = (stats.habitues[v.k] || 0) + 1;
     (stats.habituesNoms ||= Object.create(null))[v.k] = v.nom;
     jouer('oui'); tampon('ENTRÉ ✓', '#3ddc84'); eclair('#3ddc84'); scene.marquer(v.perso, 'oui'); banniere('BIENVENUE AU PARADIS !', '#3ddc84');
+    enregistrerEntreeClub(v); // v31 : il apparaît sur la piste géante, pseudo entier
     await scene.accepter(v.perso, Math.floor(Math.random() * 4), v.vip);
+    montrerInterieur(file.length ? 1800 : 3800); // caméra entre dans le club, le verdict suivant referme
   } else if (!d.securite && (['arme', 'insulte'].includes(d.gag) || (d.masque && Math.random() < .5))) {
     stats.benne++;
     jouer('non'); tampon('BANNI ✕', '#ff4d66'); eclair('#ff2244'); scene.marquer(v.perso, 'non'); banniere('À LA BENNE !', '#ffb300');
@@ -1385,6 +1630,7 @@ setInterval(() => {
   if (!lance || pause || courant || file.length || cadeauOccupe || rappelEnCours || secoursEnCours) { calme = Date.now(); return; }
   if (Date.now() - calme < 9000) return;
   calme = Date.now();
+  if (club.etat().dansClub > 0 && Date.now() - dernierApercuInterieur > 45000) montrerInterieur(5000);
   scene.tic(hasard(['montre', 'muscles', 'baille', 'danse', 'lunettes']));
   if (Math.random() < .7) { const t = phraseMarco(Math.random() < .75 ? 'ambianceCalme' : (Math.random() < .5 ? 'humeurDrole' : 'humeurBlase')); bulle(t, null, 4000); dire(t, 1, false, false, PRIO.rappel); }
 }, 1000);
@@ -1393,7 +1639,7 @@ function abandonner(viderFile) {
   // et annonces cadeaux payées (niveaux 1/2/3) sont conservés.
   // Vider : action explicite de Mehdi, tout est effacé, annonces payées
   // en attente comprises (elles ne recréeront aucun VIP après coup).
-  generation++; arbitre.vider(); memes.arreter(); arreterDanseInvite(); secours.annuler();
+  generation++; cacherInterieur(); arbitre.vider(); memes.arreter(); arreterDanseInvite(); secours.annuler();
   const sur = fn => { try { fn(); } catch {} };
   clearTimeout(minuteurBulle); clearTimeout(minuteurReaction);
   $('reactionMeme').classList.remove('visible');
@@ -1434,6 +1680,7 @@ function crediterEntree(v) { // tournée générale : mêmes crédits qu'une ent
   vus.set(v.k, Date.now()); if (vus.size > 2000) vus.clear();
   stats.habitues[v.k] = (stats.habitues[v.k] || 0) + 1;
   (stats.habituesNoms ||= Object.create(null))[v.k] = v.nom;
+  enregistrerEntreeClub(v, 20); // v30 : tournée générale = piste aussi, sans doublon
 }
 // Petit cadeau (niveau 1) : bénéfice appliqué une seule fois, jamais
 // stocké en plus d'un passage en cours (courant avant verdict, preuve).
@@ -1502,6 +1749,7 @@ function annoncer() {
     sur(() => scene.effetCadeau(c.niveau)); eclair(['#ff4d9d', '#ffd23f', '#ffffff'][c.niveau - 1]);
     if (c.niveau === 3) {
       phrase = phraseMarco('cadeauGros', c.nom);
+      afficherJackpot(c.nom); // v30 : pseudo énorme au centre + confettis
       sur(() => { scene.feteGenerale(8); scene.pluie(200, 0, 3.5, .5); scene.portes?.(true); });
       if (!c.securite) danserAvecInvite(c.nom, 6); // le donateur danse avec Marco
       const tous = [], restants = [];
@@ -1660,6 +1908,13 @@ function aimer(n) {
     minuteurPulseLikes = setTimeout(() => $('likes').classList?.remove('pulse'), 320);
   }
   feteLikesSiDue(); // fête différée si palier franchi avant lancement / en pause
+  if (ajout > 0 && lance && !pause) { // v30 : événement DJ, tapotage collectif
+    const resDJ = club.noterLikes(ajout);
+    if (resDJ) {
+      signaturePiste = ''; majPiste();
+      if (resDJ.reussi) feteClub('🎧 DANSE GÉNÉRALE !', 'Objectif DJ atteint ! Tout le monde danse, la famille !');
+    }
+  }
 }
 
 
@@ -1917,7 +2172,7 @@ document.addEventListener('visibilitychange', () => {
     if (echeances.abo) echeances.abo += duree;
   }
   if (!pause) for (const v of enPreuve.values()) if (!v.cadeauEnAttente) armerExpirationPreuve(v, v._restePreuve || DELAI_PREUVE);
-  arbitre.reprise(); ranger(); majAbonnes(); majLikes(); majFileInfo(); compteurs(); feteLikesSiDue();
+  arbitre.reprise(); ranger(); majAbonnes(); majLikes(); majPiste(); majFileInfo(); compteurs(); feteLikesSiDue();
 });
 
 /* ---------- Mode test ---------- */
@@ -2000,6 +2255,27 @@ const actions = {
     if (cible) cadeau(faux(1, cible.nom)); // 🌹 le dernier passe devant, visible dans la file
     $('panneau').classList.remove('ouvert'); },
   feteLikes() { if (exigerLancement()) { aimer(PALIER - (likes % PALIER) || PALIER); $('panneau').classList.remove('ouvert'); } },
+  pistePleine() { if (!exigerLancement()) return;
+    for (let i = club.etat().dansClub; i < CAPACITE_CLUB; i++)
+      enregistrerEntreeClub({ nom: testeur(), k: 'piste' + i + '_' + Date.now(), message: 'Je viens danser toute la nuit avec la famille du Paradis Club', vip: i % 5 === 0 });
+    $('panneau').classList.remove('ouvert'); },
+  murLegendes() { if (!exigerLancement()) return;
+    [['reine_du_dancefloor', 'Je danse mieux que le DJ et je connais toutes les paroles par cœur'],
+     ['tonton_gerard', 'Je viens fêter mes 60 ans sur la piste avec toute la famille'],
+     ['jade', 'Mon sourire illumine le club, promis je mets l’ambiance toute la nuit']]
+      .forEach(([nom, message], i) => enregistrerEntreeClub({ nom, k: nom + '_' + Date.now(), message, vip: i === 0 }, 30 - i * 10));
+    classementMode = 2; classementDons = false; signatureCompteurs = ''; compteurs();
+    $('panneau').classList.remove('ouvert'); },
+  missionFete() { if (!exigerLancement()) return;
+    const e = club.etat();
+    for (let i = e.mission; i < e.objectif; i++)
+      enregistrerEntreeClub({ nom: testeur(), k: 'mission' + i + '_' + Date.now(), message: 'Mission fête, je viens danser avec tout le monde ce soir' });
+    $('panneau').classList.remove('ouvert'); },
+  jackpotTest() { if (!exigerLancement()) return; cadeau(faux(3, testeur())); $('panneau').classList.remove('ouvert'); },
+  interieurTest() { if (!exigerLancement()) return; $('panneau').classList.remove('ouvert'); montrerInterieur(0); },
+  evenementDJ() { if (!exigerLancement()) return;
+    if (!club.etat().dansClub) enregistrerEntreeClub({ nom: testeur(), k: 'dj' + Date.now(), message: 'Je viens danser sur le son du DJ toute la nuit' });
+    demarrerEvenementDJ(); $('panneau').classList.remove('ouvert'); },
   auto() {
     if (auto) { clearInterval(auto); auto = 0; }
     else {
@@ -2056,7 +2332,9 @@ const actions = {
     abonnes = []; bilanAbos.recus = 0; bilanAbos.sociaux = 0; majAbonnes();
     stats = { benne: 0, oui: 0, non: 0, messages: 0, cadeaux: 0, pieces: 0, ignores: 0, expires: 0, annoncesPerdues: 0,
       habitues: Object.create(null), donateurs: Object.create(null), habituesNoms: Object.create(null), donateursNoms: Object.create(null) };
-    classementDons = false; signatureCompteurs = '';
+    classementDons = false; classementMode = 0; signatureCompteurs = '';
+    club.raz(); signaturePiste = ''; clearTimeout(minuteurReouverture); clearTimeout(minuteurJackpot);
+    $('jackpot')?.classList.remove('visible'); cacherInterieur(); dernierEntreK = ''; majPiste();
     ecrire('videur_abonnes', []); ecrire('videur_stats', stats);
     ecrituresDifferees.delete('videur_abonnes'); ecrituresDifferees.delete('videur_stats');
     compteurs();
@@ -2064,6 +2342,8 @@ const actions = {
 };
 $('panneau').addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) actions[a](); });
 $('saisie').addEventListener('keydown', e => { if (e.key === 'Enter') actions.envoyer(); });
+$('boutonClub').onclick = () => montrerInterieur(7000);
+$('boutonPorte').onclick = () => cacherInterieur();
 $('roue').onclick = () => { compteurs(); majDiagnostic(); $('panneau').classList.toggle('ouvert'); };
 let appui = 0;
 $('titre').addEventListener('pointerdown', () => appui = setTimeout(() => { $('cadre').classList.remove('spectateur'); $('roue').style.display = ''; $('panneau').classList.add('ouvert'); }, 900));
@@ -2145,7 +2425,7 @@ setInterval(() => { if (cfg.regles && lance && !pause && !courant && !enPreuve.s
 
 addEventListener('pointerdown', () => { if (lance) { ctx(); memes.debloquer(); } }); // geste = déblocage audio iOS
 $('lancer').onclick = () => {
-  pleinEcran(); lance = true; majLikes(); feteLikesSiDue(); programmerRappels(); $('accueil').remove(); ctx(); memes.debloquer(); veille(); musique();
+  pleinEcran(); lance = true; majLikes(); majPiste(); feteLikesSiDue(); programmerRappels(); $('accueil').remove(); ctx(); memes.debloquer(); veille(); musique();
   bulle('Bonsoir ! Qui veut entrer ?', null, 5000); dire('Bonsoir ! Qui veut entrer ?'); try { scene.emote('salut', 'content', 2.5); } catch {}
   if (lire('tlm_pseudo', '') && lire('tlm_cle', '')) connecter();
 };
@@ -2165,7 +2445,8 @@ chargerCerveau().then(() => {
 window.videur = {
   version: VERSION_JEU,
   etat: () => ({ file: file.length, fileNoms: file.map(v => v.nom), preuves: enPreuve.size, occupe: !!courant,
-    courant: courant ? courant.nom : null, likes, entreesGratuites: entreesGratuites.etat(), lance, pause, secours: secours.etat() }),
+    courant: courant ? courant.nom : null, likes, entreesGratuites: entreesGratuites.etat(), lance, pause, secours: secours.etat(),
+    club: club.etat() }),
   diag: () => ({ chat: diag.chat, cadeaux: diag.cadeaux, likes: diag.likes, abonnes: diag.abonnes,
     sociaux: diag.sociaux, inconnus: diag.inconnus, perimes: diag.perimes, doublons: diag.doublons,
     dernier: diag.dernier, typesInconnus: diag.typesInconnus.map(x => ({ type: contenuHaineux(x.type) ? 'type masqué' : x.type, n: x.n })) }),

@@ -321,7 +321,7 @@ const I = {
       'Voilà quelqu’un qui sait se tenir. Entre.', 'Attitude nickel, tenue nickel : porte ouverte.',
       'Je te confie la piste, ne la casse pas.'
     ] },
-  bagarre: { d: 'non', ex: ['je viens mettre le bordel', 'je vais tout casser', 'je veux me battre', 'chercher la bagarre', 'foutre le feu à la boîte', 'frapper quelqu un', 'semer le chaos'],
+  bagarre: { d: 'non', // v30 (Mehdi) : bagarre générique libre, lue par Marco, recalée avec humour, jamais masquée ex: ['je viens mettre le bordel', 'je vais tout casser', 'je veux me battre', 'chercher la bagarre', 'foutre le feu à la boîte', 'frapper quelqu un', 'semer le chaos'],
     re: [/bordel|bagarre|baston|emeute|chaos|grabuge/, /(tout|va|vais) (casser|peter|detruire|bruler|demolir|retourner|defoncer)/, /\b(casser|taper|frapper|cogner|boxer|agresser|tabasser|defoncer)\b/, /me battre/, /(mettre|foutre) le feu/, /\b(embrouille|esclandre)/],
     r: [
       'Casser l’ambiance ? Pas ce soir.', 'J’ai une porte pour toi : la sortie.',
