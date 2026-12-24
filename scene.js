@@ -6,7 +6,7 @@
 // nos visiteurs bloc stylisés. Même API que la scène v21 : moteur, phrases,
 // mèmes, voix et sécurité inchangés. Cible iPhone 16 Pro Max, cadre 9:16,
 // zones sûres TikTok, long live, descente qualité auto.
-export const VERSION_SCENE = 20; // v33 poses danse + pseudos lisibles : étiquettes de file anti-chevauchement mesuré // aligné sur l'import scene.js?v=17 de jeu.js
+export const VERSION_SCENE = 34; // v33 poses danse + pseudos lisibles : étiquettes de file anti-chevauchement mesuré // aligné sur l'import scene.js?v=17 de jeu.js
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const borne = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -116,7 +116,7 @@ const FILE = [[1.38, 0.36], [1.95, 0.08], [2.45, -0.16], [2.88, -0.38], [3.22, -
 export function creerScene(canvas) {
   let ctx = canvas.getContext('2d', { alpha: false }); // échangeable pour le cache statique
   if (!ctx) throw new Error('Canvas 2D indisponible');
-  let W = 0, H = 0, HFULL = 0, OY = 0, ratio = 2, ratioMax = 3, fps = 60, niveauDegrade = 0; // H design 9:16, HFULL pleine hauteur, OY décalage scène
+  let W = 0, H = 0, HFULL = 0, OY = 0, ratio = 3, ratioMax = 3, fps = 60, niveauDegrade = 0; // v34 : pleine résolution DPR dès la 1re image (avant ratio 2 : Marco pixellisé tant que les fps ne remontaient pas la qualité) ; descente auto conservée si fps bas
   let batterieFaible = false, contextePerdu = false;
   try { navigator.getBattery?.().then(b => { const maj = () => batterieFaible = !b.charging && b.level < .25; maj(); b.addEventListener?.('levelchange', maj); b.addEventListener?.('chargingchange', maj); }).catch(() => {}); } catch {}
 
@@ -124,7 +124,7 @@ export function creerScene(canvas) {
   const images = {};
   for (const nom of ['fond-club', 'marco-neutre', 'marco-oui', 'marco-non', 'visiteurs']) {
     const im = new Image(); im.decoding = 'async';
-    im.src = new URL('./' + nom + '.webp?v=33', import.meta.url).href;
+    im.src = new URL('./' + nom + '.webp?v=34', import.meta.url).href;
     images[nom] = im;
   }
   const prete = im => im && im.complete && im.naturalWidth > 0;

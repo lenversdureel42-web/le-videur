@@ -16,7 +16,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{background:#170a30}
-html,body{height:100%;position:fixed;inset:0;background:linear-gradient(180deg,#170a30b8,#12072acc),url('fond-club.webp?v=25') center/cover no-repeat,radial-gradient(circle at 85% 0%,#ffb30026,transparent 45%),radial-gradient(circle at 10% 0%,#ff2d9526,transparent 42%),radial-gradient(circle at 50% 100%,#ff2d951f,transparent 55%),linear-gradient(180deg,#24103f,#170a30 30%,#12072a 70%,#1f0a33);color:#fff;font-family:system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow:hidden;overscroll-behavior:none}
+html,body{height:100%;position:fixed;inset:0;background:linear-gradient(180deg,#170a30b8,#12072acc),url('fond-club.webp?v=34') center/cover no-repeat,radial-gradient(circle at 85% 0%,#ffb30026,transparent 45%),radial-gradient(circle at 10% 0%,#ff2d9526,transparent 42%),radial-gradient(circle at 50% 100%,#ff2d951f,transparent 55%),linear-gradient(180deg,#24103f,#170a30 30%,#12072a 70%,#1f0a33);color:#fff;font-family:system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow:hidden;overscroll-behavior:none}
 /* Cadre pleine hauteur réelle iPhone 16 Pro Max (raccourci écran d'accueil et Safari) : largeur 9:16 max, hauteur 100dvh, zones sûres haut/bas, décor jusqu'en bas sans bande vide, scène design 9:16 décalée de --oy sans déformation, HUD haut ancré zone sûre, boutons/invite au-dessus de la zone chat TikTok. version 25 plein écran : haut allégé
    (compteurs 0,45-4,7, jauge 4,95-7,45, colonnes dès 7,75, TOP 17,9-24,8,
    abonnés 25,1-31,5), panneaux semi-transparents flous pour laisser respirer
@@ -228,7 +228,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
 #missionBarre{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,#ff2d95,#ffd23f);transition:transform .4s}
 #danseurs{position:relative;flex:1 1 auto;min-height:calc(var(--hd)*0.052);display:flex;align-items:flex-end;justify-content:space-evenly;gap:1cqw;border-bottom:2px solid #ffd23f66;background:repeating-linear-gradient(90deg,#ffffff14 0 12.5%,transparent 12.5% 25%)}
 .danseur{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;flex:1 1 0}
-.danseur i{display:block;width:min(5.4cqw,calc(var(--hd)*0.030));height:calc(var(--hd)*0.040);flex:0 0 auto;background-image:url('visiteurs.webp?v=33');background-size:800% 100%;background-repeat:no-repeat;animation:dansePiste .55s ease-in-out infinite alternate;filter:drop-shadow(0 3px 4px #000a)}
+.danseur i{display:block;width:min(5.4cqw,calc(var(--hd)*0.030));height:calc(var(--hd)*0.040);flex:0 0 auto;background-image:url('visiteurs.webp?v=34');background-size:800% 100%;background-repeat:no-repeat;animation:dansePiste .55s ease-in-out infinite alternate;filter:drop-shadow(0 3px 4px #000a)}
 @keyframes dansePiste{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(calc(var(--hd)*-0.006)) rotate(2deg)}}
 .danseur span{max-width:100%;white-space:nowrap;overflow:hidden;font-weight:800;font-size:min(2cqw,calc(var(--hd)*0.0115));line-height:1.1;color:#fff;text-shadow:0 1px 3px #000;background:#0d0724b8;border-radius:99px;padding:0 .7cqw}
 .pistePlus{position:absolute;right:1cqw;top:0;background:#0d0724cc;border-radius:99px;padding:0 1.2cqw}
@@ -285,7 +285,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
 .rangee{position:absolute;left:1cqw;right:1cqw;display:flex;align-items:flex-end;justify-content:space-evenly;gap:.6cqw}
 .rangee.fond{bottom:64%;height:34%}.rangee.milieu{bottom:31%;height:36%}.rangee.devant{bottom:0;height:40%}
 .danseurGrand{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;flex:1 1 0;min-width:0;height:100%}
-.danseurGrand i{display:block;background-image:url('visiteurs.webp?v=33');background-size:800% 100%;background-repeat:no-repeat;animation:dansePiste .55s ease-in-out infinite alternate;filter:drop-shadow(0 5px 6px #000b)}
+.danseurGrand i{display:block;background-image:url('visiteurs.webp?v=34');background-size:800% 100%;background-repeat:no-repeat;animation:dansePiste .55s ease-in-out infinite alternate;filter:drop-shadow(0 5px 6px #000b)}
 .rangee.devant .danseurGrand i{width:min(13.5cqw,calc(var(--hd)*0.072));height:calc(var(--hd)*0.108)}
 .rangee.milieu .danseurGrand i{width:min(10.5cqw,calc(var(--hd)*0.056));height:calc(var(--hd)*0.084)}
 .rangee.fond .danseurGrand i{width:min(8cqw,calc(var(--hd)*0.043));height:calc(var(--hd)*0.064)}
@@ -407,7 +407,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
 .rangee.devant .danseurGrand i{width:calc(var(--hd)*0.0415);height:calc(var(--hd)*0.112)}
 .rangee.milieu .danseurGrand i{width:calc(var(--hd)*0.035);height:calc(var(--hd)*0.095)}
 .rangee.fond .danseurGrand i{width:calc(var(--hd)*0.0295);height:calc(var(--hd)*0.080)}
-.danseurGrand i .pose{position:absolute;inset:0;background-image:url('visiteurs.webp?v=33');background-size:800% 300%;background-repeat:no-repeat;filter:drop-shadow(0 5px 6px #000b)}
+.danseurGrand i .pose{position:absolute;inset:0;background-image:url('visiteurs.webp?v=34');background-size:800% 300%;background-repeat:no-repeat;filter:drop-shadow(0 5px 6px #000b)}
 .danseurGrand i .poseA{background-position:var(--posx) 50%;animation:poseA 1.24s ease-in-out infinite;animation-delay:var(--delai,0s)}
 .danseurGrand i .poseB{background-position:var(--posx) 100%;animation:poseB 1.24s ease-in-out infinite;animation-delay:var(--delai,0s)}
 @keyframes poseA{0%,40%{opacity:1}52%,90%{opacity:0}100%{opacity:1}}
@@ -431,13 +431,24 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
 .danseurGrand:nth-child(even) span{margin-bottom:calc(var(--hd)*0.014)}
 .danseurGrand:first-child span{transform:translateX(6%)}
 .danseurGrand:last-child span{transform:translateX(-6%)}
+
+/* ===== v34 : bas dégagé + invite lisible =====
+   Bouton bas gauche (COMMENT JOUER) et RÉGLAGES remontés au-dessus de la
+   zone chat/boutons TikTok et du chrome navigateur (19,5cqh au lieu de
+   16,5cqh). Invite « Dis à Marco… » : boîte qui s'arrête AVANT le bouton
+   CLUB (right:27cqw) et police qui tient sur une ligne dans la boîte —
+   avant, le texte nowrap débordait sous le CLUB. */
+#aide,#roue,#sortieSpectateur{bottom:max(19.5cqh,calc(var(--sab) + var(--hd)*0.165));height:calc(var(--hd)*0.036)}
+#rappel{left:2.5cqw;right:27cqw;bottom:calc(max(19.5cqh,calc(var(--sab) + var(--hd)*0.165)) + var(--hd)*0.041);height:calc(var(--hd)*0.027);font-size:min(3.3cqw,calc(var(--hd)*0.017));overflow:hidden}
+#boutonClub{right:2.5cqw;bottom:calc(max(19.5cqh,calc(var(--sab) + var(--hd)*0.165)) + var(--hd)*0.041);height:calc(var(--hd)*0.034)}
+#piste{bottom:calc(max(19.5cqh,calc(var(--sab) + var(--hd)*0.165)) + var(--hd)*0.073)}
 </style>
 </head>
 <body>
 <div id="cadre">
   <canvas id="scene"></canvas>
   <div id="flash"></div>
-  <div class="calque" id="haut"><div id="titre">version 33</div></div>
+  <div class="calque" id="haut"><div id="titre">version 34</div></div>
   <button id="roue" aria-label="Réglages">⚙ RÉGLAGES</button>
   <button id="sortieSpectateur" aria-label="Quitter le mode spectateur et ouvrir les réglages">⚙ RÉGLAGES</button>
   <div class="calque" id="enseigne" aria-label="Le Paradis Club"><span class="couronne">♛</span>PARADIS<span class="club">Club</span></div>
@@ -517,7 +528,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
     <button class="cmd fort" id="lancer" disabled>Chargement…</button>
   </div>
   <div id="panneau">
-    <div id="entetePanneau"><div class="etat" style="color:#ffd76a;font-weight:900;font-size:15px">Le Videur — version 33</div><div id="etatConnexion">Connexion TikTok : non connecté</div><div class="etat" id="etatDemarrage"></div></div>
+    <div id="entetePanneau"><div class="etat" style="color:#ffd76a;font-weight:900;font-size:15px">Le Videur — version 34</div><div id="etatConnexion">Connexion TikTok : non connecté</div><div class="etat" id="etatDemarrage"></div></div>
     <div class="grille">
       <button class="cmd" data-a="pause" id="bPause">⏸ Pause</button>
       <button class="cmd" data-a="passer">⏭ Passer</button>
@@ -554,7 +565,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#ff2d95}
       <label class="coche"><input type="checkbox" id="cMemes"> Mèmes activés</label>
       <label for="reposMemes">Attente avant de revoir le même mème</label>
       <select id="reposMemes"><option value="30">30 secondes</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option></select>
-      <p>Mots à écrire : <b>sus</b> · <b>allô doudou</b> · <b>dégât dégât</b> · <b>quoicoubeh</b> · <b>huss huss huss</b> (les fautes d'orthographe passent aussi)</p>
+      <p>Mots à écrire : <b>sus</b> · <b>allô doudou</b> · <b>dégât dégât</b> · <b>quoicoubeh</b> · <b>huss huss huss</b> · <b>absolute cinema</b> · <b>aura +1000</b> · <b>on est cooked</b> (les fautes d'orthographe passent aussi)</p>
       <label for="volumeMemes">Volume des mèmes</label>
       <select id="volumeMemes"><option value="0.6">Doux</option><option value="1">Normal</option><option value="1.6">Fort (maximum)</option></select>
       <div class="grille" id="testMemes" style="margin-top:8px"></div>
@@ -634,6 +645,6 @@ setTimeout(function () {
   if (roue && panneau) roue.onclick = function () { panneau.classList.toggle('ouvert'); };
 }, 10000);
 </script>
-<script type="module" src="jeu.js?v=33"></script>
+<script type="module" src="jeu.js?v=34"></script>
 </body>
 </html>

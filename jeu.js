@@ -1,8 +1,8 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
-const VERSION_JEU = 33; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
-import { creerScene } from './scene.js?v=20';
+const VERSION_JEU = 34; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
+import { creerScene } from './scene.js?v=34';
 import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=17';
-import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=16';
+import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=34';
 
 const $ = id => document.getElementById(id);
 const lire = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
@@ -823,8 +823,11 @@ const REACTIONS_MEME = {
   'degat': ['Dégât, dégât ? Pas dans ma boîte !', 'Dégât, dégât… je surveille les verres, moi.', 'Dégât, dégât ? Le seul dégât ici, c’est ton style.'],
   'quoicoubeh': ['Quoicoubeh ?! …Bien joué, mais ça ne fait pas entrer.', 'Quoicoubeh ! Je l’ai dit, je suis tombé dedans.', 'Quoicoubeh… ok, celle-là elle passe. Toi, on verra.'],
   'huss': ['Huss ! Huss ! Huss ! Ça, c’est l’énergie du Paradis !', 'Huss, huss, huss ! Tout le monde danse, même moi !', 'Huss ! On sent la foule qui chauffe, là !'],
+  'absolute-cinema': ['Absolute cinema ! Même moi je sors le pop-corn.', 'Ça, c’est du cinéma ! La porte applaudit toute seule.', 'Absolute cinema… je note, je note.'],
+  'aura-1000': ['Aura plus mille ! Tu brilles plus que l’enseigne, toi.', 'Aura +1000 ! Attention, ça éblouit à la porte.', 'Mille d’aura ! Le tapis rouge a chauffé.'],
+  'cooked': ['On est cooked ? Pas dans ma boîte, on reste frais !', 'Cooked ? Je mets la clim, moi, tout le monde danse !', 'On est cooked… allez, un verre d’eau et on repart !'],
 };
-const ETIQUETTES_MEME = { 'sus': '👀 SUS !', 'allo-doudou': '📞 ALLÔ DOUDOU !', 'degat': '💥 DÉGÂT, DÉGÂT !', 'quoicoubeh': '🤔 QUOICOUBEH !', 'huss': '🔥 HUSS ! HUSS ! HUSS !' };
+const ETIQUETTES_MEME = { 'sus': '👀 SUS !', 'allo-doudou': '📞 ALLÔ DOUDOU !', 'degat': '💥 DÉGÂT, DÉGÂT !', 'quoicoubeh': '🤔 QUOICOUBEH !', 'huss': '🔥 HUSS ! HUSS ! HUSS !', 'absolute-cinema': '🎬 ABSOLUTE CINEMA !', 'aura-1000': '✨ AURA +1000 !', 'cooked': '🍳 ON EST COOKED !' };
 let minuteurReaction = 0, derniereReactionParlee = 0;
 /* Danse synchronisée : quand un mème ou une fête se déclenche, l'auteur du
    message danse avec Marco. S'il est déjà dans la scène (devant Marco ou en
@@ -2487,7 +2490,7 @@ if (window.visualViewport) {
 $('panneau').addEventListener('focusin', e => {
   if (e.target.matches('input,select')) setTimeout(() => e.target.scrollIntoView({ block: 'center' }), 250);
 });
-chargerCerveau({ url: 'mots.json?v=33' }).then(() => { // v32 : mots.json inclus au zip, cache busté
+chargerCerveau({ url: 'mots.json?v=34' }).then(() => { // v32 : mots.json inclus au zip, cache busté
   $('lancer').disabled = false; $('lancer').textContent = 'Ouvrir la boîte'; majEtatDemarrage();
 }).catch(() => { // ceinture et bretelles : chargerCerveau ne rejette plus
   $('lancer').disabled = false; $('lancer').textContent = 'Ouvrir la boîte'; majEtatDemarrage();

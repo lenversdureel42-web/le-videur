@@ -21,6 +21,10 @@ const NOYAUX = {
   'degat': String.raw`dega+(?:ts?|s)?`,
   'quoicoubeh': String.raw`(?:quoi|koi) ?(?:cou+|kou+|ku+) ?be+h*`,
   'huss': String.raw`(?:hu+ss+|hu+s|ho+uss+|o+uss+)`,
+  // v34 : 3 mèmes safe (étiquette + danse, sons originaux synthétisés)
+  'absolute-cinema': String.raw`(?:absolu+t+e* ?(?:cinema|sinema|cinemaa+)|absolu ?cinema)`,
+  'aura-1000': String.raw`(?:aura+ ?(?:plus ?)?(?:1000|1 ?000|mille|1k)|(?:1000|mille) ?aura+)`,
+  'cooked': String.raw`(?:(?:on|nous) (?:est|ai|es) |je suis |t ?es |tu es |il est |elle est )?(?:cooked|couked|cookd|cooke)`,
 };
 // Répétitions avec ou sans espaces : dans le chat (et au clavier mobile),
 // « husshusshuss », « degatdegat » ou « sussus » arrivent aussi.
@@ -30,6 +34,9 @@ export const MEMES = [
   { id: 'degat', nom: 'Dégât, dégât', motif: new RegExp(String.raw`\b${NOYAUX.degat}(?: ?${NOYAUX.degat})?\b`) },
   { id: 'quoicoubeh', nom: 'QUOICOUBEH', motif: new RegExp(String.raw`\b${NOYAUX.quoicoubeh}(?: ?${NOYAUX.quoicoubeh})*\b`) },
   { id: 'huss', nom: 'Huss Huss Huss', motif: new RegExp(String.raw`\b${NOYAUX.huss}(?: ?${NOYAUX.huss}){0,4}\b`) },
+  { id: 'absolute-cinema', nom: 'Absolute Cinema', motif: new RegExp(String.raw`\b${NOYAUX['absolute-cinema']}\b`) },
+  { id: 'aura-1000', nom: 'Aura +1000', motif: new RegExp(String.raw`\b${NOYAUX['aura-1000']}\b`) },
+  { id: 'cooked', nom: 'On est cooked', motif: new RegExp(String.raw`\b${NOYAUX.cooked}\b`) },
 ];
 
 const DUREE_MAX = 10000;      // aucun mème ne reste plus longtemps à l'écran
@@ -55,6 +62,9 @@ const MOTIFS_SEULS = {
   'degat': new RegExp(String.raw`^(?:quel |quelle |oh )?${NOYAUX.degat}(?: ?${NOYAUX.degat})*$`),
   'quoicoubeh': new RegExp(String.raw`^${NOYAUX.quoicoubeh}(?: ?${NOYAUX.quoicoubeh})*$`),
   'huss': new RegExp(String.raw`^${NOYAUX.huss}(?: ?${NOYAUX.huss}){0,4}$`), // huss répété 1 à 5 fois, collé ou non
+  'absolute-cinema': new RegExp(String.raw`^(?:c est |trop |mdr |lol |wow )*${NOYAUX['absolute-cinema']}(?: ${NOYAUX['absolute-cinema']})*$`),
+  'aura-1000': new RegExp(String.raw`^(?:c est |trop |mdr |lol |wow )*${NOYAUX['aura-1000']}(?: ${NOYAUX['aura-1000']})*$`),
+  'cooked': new RegExp(String.raw`^(?:c est |trop |mdr |lol |a+ie+ )*${NOYAUX.cooked}(?: ${NOYAUX.cooked})*$`),
 };
 // Filet explicite « collé » : le message sans aucun espace, composé uniquement
 // de répétitions du noyau (« husshusshuss », « sussus », « degatdegat »…).
@@ -67,6 +77,9 @@ const MOTIFS_COLLES = {
   'degat': new RegExp(String.raw`^(?:${NOYAUX.degat})+$`),
   'quoicoubeh': new RegExp(String.raw`^(?:${NOYAUX.quoicoubeh})+$`),
   'huss': new RegExp(String.raw`^(?:${NOYAUX.huss})+$`),
+  'absolute-cinema': /^(?:absolutecinema|absolucinema|absolutesinema)+$/,
+  'aura-1000': /^(?:aura1000|auraplus1000|1000aura)+$/,
+  'cooked': /^(?:onestcooked|cooked|jesuiscooked)+$/,
 };
 export const memeColle = message => {
   const t = normaliser(message).replace(/ /g, '');
@@ -76,7 +89,7 @@ export const memeSeul = message => {
   const t = normaliser(message);
   return MEMES.find(m => MOTIFS_SEULS[m.id].test(t)) || memeColle(message);
 };
-export const VERSION_MEMES = 16;
+export const VERSION_MEMES = 34;
 
 export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut = () => {}, peutJouer = () => true, auFin = () => {}, auBilan = () => {}, attenteMax = 6000, reessai = 250 }) {
   const fichiers = {};               // id -> { url, tampon|lecteur, duree, avertissement }
