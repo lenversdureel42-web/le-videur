@@ -1,8 +1,8 @@
 // Logique du jeu : file d'attente, jugements, cadeaux, connexion Euler Stream, mode test.
-const VERSION_JEU = 34; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
-import { creerScene } from './scene.js?v=34';
+const VERSION_JEU = 35; // affichée dans le panneau : vérifie la mise en ligne d'un coup d'œil
+import { creerScene } from './scene.js?v=35';
 import { chargerCerveau, etatCerveau, jugerLocal, habillerVerdict, jugerIA, iaDisponible, oublierPausesIA, etatIA, masqueRapide, verdictSecurite, casSecurite, contenuHaineux, REPLIQUE_HAINE, phraseMarco } from './cerveau.js?v=17';
-import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=34';
+import { MEMES, creerMemes, memeSeul, trouverMeme } from './memes.js?v=35';
 
 const $ = id => document.getElementById(id);
 const lire = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
@@ -43,15 +43,16 @@ const nombreBorne = (v, min, max, defaut) => {
 const boolStrict = (v, defaut) => typeof v === 'boolean' ? v : defaut;
 const choixValide = (v, options, defaut) => options.includes(Number(v)) && v !== null && v !== '' && typeof v !== 'boolean' ? Number(v) : defaut;
 function validerCfg(brut) {
-  const d = { voix: true, voixChoisie: '', voixHauteur: .6, voixVitesse: 1.08, sons: true, musique: false, lire: true, zoom: true, menu: true, regles: false, memes: true, memesRepos: 60, memesVolume: 1, rappels: 6 };
+  const d = { voix: true, voixChoisie: '', voixHauteur: .6, voixVitesse: 1.08, sons: true, musique: true, noel35: false, musiqueVolume: .6, lire: true, zoom: true, menu: true, regles: false, memes: true, memesRepos: 60, memesVolume: 1, rappels: 6 };
   if (!objetSimple(brut)) return d;
-  for (const k of ['voix', 'sons', 'musique', 'lire', 'zoom', 'menu', 'regles', 'memes']) d[k] = boolStrict(brut[k], d[k]);
+  for (const k of ['voix', 'sons', 'musique', 'noel35', 'lire', 'zoom', 'menu', 'regles', 'memes']) d[k] = boolStrict(brut[k], d[k]);
   d.voixChoisie = typeof brut.voixChoisie === 'string' ? brut.voixChoisie.slice(0, 200) : '';
   d.voixHauteur = nombreBorne(brut.voixHauteur, .3, 1.2, .6);
   d.voixVitesse = nombreBorne(brut.voixVitesse, .8, 1.4, 1.08);
   d.memesRepos = choixValide(brut.memesRepos, [30, 60, 120, 300], 60);
   d.memesVolume = choixValide(Number(brut.memesVolume) === 2.2 ? 1.6 : brut.memesVolume, [.6, 1, 1.6], 1); // ancien 2,2 sans effet -> plafond réel
   d.rappels = choixValide(brut.rappels, [0, 4, 6, 10], 6);
+  d.musiqueVolume = nombreBorne(brut.musiqueVolume, 0, 1, .6);
   return d;
 }
 // Classements indexés par clé minuscule (Lea = lea, __proto__ sans danger
@@ -102,6 +103,7 @@ function validerStats(brut) {
 }
 // AB-VALIDATION-FIN
 const cfg = validerCfg(lire('videur_cfg', {}));
+if (!cfg.noel35) { cfg.noel35 = true; cfg.musique = true; try { ecrire('videur_cfg', cfg); } catch {} } // v35 Noël : activée une fois, ensuite le réglage de Mehdi reste maître
 let stats = validerStats(lire('videur_stats', {}));
 const bruts = [];
 
@@ -712,22 +714,67 @@ const son = {
   cadeau: () => [784, 988, 1175, 1568, 1976].forEach((f, i) => note(f, .3, 'sine', .11, i * .07)),
 };
 const jouer = n => { if (cfg.sons) try { son[n](); } catch {} };
-let battement = 0;
+let battement = 0, gainNoel = null, notesNoelJouees = 0;
+// v35 Noël : « Vive le vent » (Jingle Bells, mélodie domaine public 1857)
+// synthétisée en direct, aucun sample. Boucle douce, volume bas, baisse
+// automatique quand Marco parle ou qu'un mème joue.
+const MELODIE_NOEL = [ // [note MIDI, durée en temps] refrain + couplet simplifié
+  [64,1],[64,1],[64,2],[64,1],[64,1],[64,2],[64,1],[67,1],[60,1.5],[62,.5],[64,4],
+  [65,1],[65,1],[65,1.5],[65,.5],[65,1],[64,1],[64,1],[64,1],[64,1],[62,1],[62,1],[64,1],[62,2],[67,2],
+  [64,1],[64,1],[64,2],[64,1],[64,1],[64,2],[64,1],[67,1],[60,1.5],[62,.5],[64,4],
+  [65,1],[65,1],[65,1.5],[65,.5],[65,1],[64,1],[64,1],[67,1],[67,1],[65,1],[62,1],[60,4],[0,2]];
+const BASSE_NOEL = [48,55,53,55,48,55,50,55]; // do sol fa sol...
+function majEtatMusique() {
+  const e = $('etatMusique'), b = $('bMusiqueNoel'); if (!e) return;
+  const actif = cfg.musique && lance;
+  e.textContent = !cfg.musique ? '🎄 Musique de Noël : coupée (Réglages pour la remettre).'
+    : !lance ? '🎄 Musique de Noël : prête, elle démarre au tap « Ouvrir la boîte ».'
+    : '🎄 Musique de Noël : en fond, elle baisse quand Marco parle.';
+  if (b) b.textContent = cfg.musique ? '🎄 Couper la musique de Noël' : '🎄 Mettre la musique de Noël';
+  const c = $('cMusique'); if (c) c.checked = cfg.musique;
+  const vm = $('volumeMusique'); if (vm) vm.value = Math.round(cfg.musiqueVolume * 100);
+  if ($('valVolumeMusique')) $('valVolumeMusique').textContent = Math.round(cfg.musiqueVolume * 100) + ' %';
+}
+function noteNoel(midi, duree, quand, vol, type='triangle') {
+  if (!midi) return;
+  const a = ctx(), t = a.currentTime + quand, o = a.createOscillator(), g = a.createGain();
+  const f = 440 * Math.pow(2, (midi - 69) / 12);
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02);
+  g.gain.exponentialRampToValueAtTime(.001, t + duree);
+  o.connect(g).connect(gainNoel); o.start(t); o.stop(t + duree + .05);
+  // clochette douce à l'octave
+  const o2 = a.createOscillator(), g2 = a.createGain();
+  o2.type = 'sine'; o2.frequency.value = f * 2;
+  g2.gain.setValueAtTime(vol * .35, t); g2.gain.exponentialRampToValueAtTime(.001, t + Math.min(duree, .5));
+  o2.connect(g2).connect(gainNoel); o2.start(t); o2.stop(t + Math.min(duree, .5) + .05);
+  notesNoelJouees++;
+}
 function musique() {
-  clearInterval(battement);
-  if (!cfg.musique || !lance) return;
-  let pas = 0, prochain = ctx().currentTime + .1;
+  clearInterval(battement); battement = 0;
+  majEtatMusique();
+  if (!cfg.musique || !lance) { if (gainNoel) gainNoel.gain.value = 0; return; }
+  const a = ctx();
+  if (!gainNoel) { gainNoel = a.createGain(); gainNoel.connect(a.destination); }
+  gainNoel.gain.cancelScheduledValues(a.currentTime);
+  gainNoel.gain.setTargetAtTime(cfg.musiqueVolume, a.currentTime, .3); // volume choisi par Mehdi
+  let idx = 0, mesure = 0, prochain = a.currentTime + .15;
+  const TEMPS = 60 / 112; // tempo doux
   battement = setInterval(() => {
-    const a = ctx();
-    if (prochain < a.currentTime) prochain = a.currentTime;
-    while (prochain < a.currentTime + .3) {
-      const q = prochain - a.currentTime;
-      note(130, .2, 'sine', .16, q, 45);
-      note([55, 55, 65, 49][Math.floor(pas / 4) % 4] * 2, .18, 'triangle', .07, q + .24);
-      note(7000, .03, 'square', .012, q + .24);
-      pas++; prochain += 60 / 124;
+    const ac = ctx();
+    // ducking : Marco parle ou mème -> fond très bas
+    const occupe = (typeof arbitre !== 'undefined' && arbitre.occupe) || (typeof memes !== 'undefined' && memes.enCours) || pause;
+    gainNoel.gain.setTargetAtTime(occupe ? cfg.musiqueVolume * .15 : cfg.musiqueVolume, ac.currentTime, .12);
+    if (prochain < ac.currentTime - .5) prochain = ac.currentTime + .05;
+    while (prochain < ac.currentTime + .6) {
+      const [midi, dur] = MELODIE_NOEL[idx % MELODIE_NOEL.length];
+      const q = Math.max(0, prochain - ac.currentTime);
+      noteNoel(midi, dur * TEMPS * .95, q, .10);
+      if (idx % 8 === 0) noteNoel(BASSE_NOEL[mesure++ % BASSE_NOEL.length], TEMPS * 3.5, q, .05, 'sine');
+      idx++; prochain += dur * TEMPS;
     }
-  }, 100);
+  }, 120);
+  majEtatMusique();
 }
 /* ---------- Voix de Marco (synthèse vocale de l’appareil) ---------- */
 const bornerVoix = (v, min, max, defaut) => { if (v === null || v === undefined || v === '') return defaut; v = Number(v); return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : defaut; };
@@ -2410,6 +2457,10 @@ for (const [id, k] of [['cVoix', 'voix'], ['cSons', 'sons'], ['cMusique', 'musiq
 }
 const majMenu = () => majBande();
 majMenu();
+{ const neige = $('neigeNoel'); if (neige) for (let i = 0; i < 26; i++) { const f = el('i', '', '❄'); f.style.left = (Math.random() * 100) + '%'; f.style.fontSize = (10 + Math.random() * 14) + 'px'; f.style.animationDuration = (7 + Math.random() * 7) + 's'; f.style.animationDelay = (-Math.random() * 10) + 's'; neige.append(f); } }
+if ($('volumeMusique')) { $('volumeMusique').oninput = () => { cfg.musiqueVolume = Number($('volumeMusique').value) / 100; if ($('valVolumeMusique')) $('valVolumeMusique').textContent = $('volumeMusique').value + ' %'; if (gainNoel && battement) gainNoel.gain.setTargetAtTime(cfg.musiqueVolume, ctx().currentTime, .1); }; $('volumeMusique').onchange = () => ecrire('videur_cfg', cfg); }
+if ($('bMusiqueNoel')) $('bMusiqueNoel').onclick = () => { cfg.musique = !cfg.musique; ecrire('videur_cfg', cfg); ctx(); musique(); };
+majEtatMusique();
 
 /* ---------- Réglages de la voix de Marco ---------- */
 $('choixVoix').onchange = () => { cfg.voixChoisie = $('choixVoix').value; ecrire('videur_cfg', cfg); choisirVoix(); };
@@ -2490,14 +2541,14 @@ if (window.visualViewport) {
 $('panneau').addEventListener('focusin', e => {
   if (e.target.matches('input,select')) setTimeout(() => e.target.scrollIntoView({ block: 'center' }), 250);
 });
-chargerCerveau({ url: 'mots.json?v=34' }).then(() => { // v32 : mots.json inclus au zip, cache busté
+chargerCerveau({ url: 'mots.json?v=35' }).then(() => { // v32 : mots.json inclus au zip, cache busté
   $('lancer').disabled = false; $('lancer').textContent = 'Ouvrir la boîte'; majEtatDemarrage();
 }).catch(() => { // ceinture et bretelles : chargerCerveau ne rejette plus
   $('lancer').disabled = false; $('lancer').textContent = 'Ouvrir la boîte'; majEtatDemarrage();
 });
 // Diagnostic console en lecture seule (M4) : aucune fonction mutable exposée.
 window.videur = {
-  version: VERSION_JEU,
+  version: VERSION_JEU, musiqueNoel: () => ({ active: !!battement, cfg: cfg.musique, notes: notesNoelJouees, gain: gainNoel ? gainNoel.gain.value : null }),
   etat: () => ({ file: file.length, fileNoms: file.map(v => v.nom), preuves: enPreuve.size, occupe: !!courant,
     courant: courant ? courant.nom : null, likes, entreesGratuites: entreesGratuites.etat(), lance, pause, secours: secours.etat(),
     club: club.etat() }),

@@ -6,7 +6,7 @@
 // nos visiteurs bloc stylisés. Même API que la scène v21 : moteur, phrases,
 // mèmes, voix et sécurité inchangés. Cible iPhone 16 Pro Max, cadre 9:16,
 // zones sûres TikTok, long live, descente qualité auto.
-export const VERSION_SCENE = 34; // v33 poses danse + pseudos lisibles : étiquettes de file anti-chevauchement mesuré // aligné sur l'import scene.js?v=17 de jeu.js
+export const VERSION_SCENE = 35; // v33 poses danse + pseudos lisibles : étiquettes de file anti-chevauchement mesuré // aligné sur l'import scene.js?v=17 de jeu.js
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const borne = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -124,7 +124,7 @@ export function creerScene(canvas) {
   const images = {};
   for (const nom of ['fond-club', 'marco-neutre', 'marco-oui', 'marco-non', 'visiteurs']) {
     const im = new Image(); im.decoding = 'async';
-    im.src = new URL('./' + nom + '.webp?v=34', import.meta.url).href;
+    im.src = new URL('./' + nom + '.webp?v=35', import.meta.url).href;
     images[nom] = im;
   }
   const prete = im => im && im.complete && im.naturalWidth > 0;

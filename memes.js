@@ -89,7 +89,7 @@ export const memeSeul = message => {
   const t = normaliser(message);
   return MEMES.find(m => MOTIFS_SEULS[m.id].test(t)) || memeColle(message);
 };
-export const VERSION_MEMES = 34;
+export const VERSION_MEMES = 35;
 
 export function creerMemes({ contexte, actif, sonActif, volume, repos, auDebut = () => {}, peutJouer = () => true, auFin = () => {}, auBilan = () => {}, attenteMax = 6000, reessai = 250 }) {
   const fichiers = {};               // id -> { url, tampon|lecteur, duree, avertissement }
